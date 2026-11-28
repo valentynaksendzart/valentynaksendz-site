@@ -62,6 +62,12 @@ window.SITE_CONFIG = {
   impasto:{name:"Impasto",hidden:true,blurb:"Thick, sculpted paint laid on with knife and brush.",pal:["#e7c33a","#d9822b","#b23a3a","#f3eee0","#5a7a3a","#2f3a5a","#e9a3b0"],style:"impasto",styleName:"Impasto, palette knife"}
 },
 
+  // Postcard sets (several cards in one gift box): theme names shown to buyers.
+  // Keys must match SET_THEMES in lib/util.js and /admin. Наборы открыток: названия тем.
+  cardSetThemes: { angels: "Angels", wildflowers: "Wildflowers", irises: "Irises", waterlilies: "Water lilies", floral: "Garden flowers", mix: "A mix of themes" },
+  // Text on the drawn box shown while a set has no photo yet (her idea: deep green box, gold letters).
+  cardSetBoxText: "Valentyna Ksendz",
+
   // Number of prints in each limited edition
   instagram: "https://www.instagram.com/valentynaart_uk/",
   edition: 10,

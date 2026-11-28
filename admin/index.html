@@ -147,7 +147,9 @@ async function home() {
       </div>
       ${ps.length ? `<div class="grid">${ps.map(card).join("")}</div>`
         : `<div class="empty">${list.paintings.length ? "Здесь пока пусто." : "Картин пока нет. Нажмите «Добавить картину»."}</div>`}
-    </section>`;
+    </section>
+    <section id="sets" style="display:flex;flex-direction:column;gap:16px"></section>`;
+  setsSection();
   backfillAr(list.paintings);
   $app.querySelector("#add").onclick = async e => {
     e.currentTarget.disabled = true;
@@ -513,8 +515,8 @@ async function variant(src, maxSide, q, jpegOnly) {
   if (!b || b.type !== "image/webp") b = await new Promise(r => c.toBlob(r, "image/jpeg", q));
   return {blob: b, w: c.width, h: c.height};
 }
-async function put(id, photo, v, blob, type) {
-  const res = await fetch(`/api/admin/upload?painting=${id}&photo=${photo}&variant=${v}`,
+async function put(id, photo, v, blob, type, owner = "painting") {
+  const res = await fetch(`/api/admin/upload?${owner}=${id}&photo=${photo}&variant=${v}`,
     {method: "PUT", body: blob, headers: {"content-type": type}, credentials: "same-origin"});
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(d.error || "Ошибка загрузки");
@@ -572,18 +574,226 @@ async function backfillAr(paintings) {
   }
 }
 
+/* ---------------- Postcard sets (several cards in one gift box) ---------------- */
+// keep in sync with SET_THEMES in lib/util.js and cardSetThemes in site.config.js
+const SET_THEMES = [["angels","Ангелы"],["wildflowers","Полевые цветы"],["irises","Ирисы"],["waterlilies","Кувшинки"],["floral","Цветы"],["mix","Микс"]];
+const SET_SHIP = [["large_letter","Плоский конверт (Large Letter)"],["small_parcel","Маленькая посылка (Small Parcel)"]];
+const setStatus = s => s.status === "available" ? "На сайте" : "Черновик";
+function setCard(s) {
+  const ph = s.photos[0];
+  const n = s.card_count ? `${s.card_count} шт.` : "кол-во не указано";
+  return `<a class="card" href="#/s/${s.id}" style="text-decoration:none;color:inherit">
+    <div class="pic" style="${ph ? `background-image:url('${img(ph.thumb)}')` : "background:#183D32"}"><span class="badge b-${s.status}">${setStatus(s)}</span></div>
+    <div class="body"><div class="t">${esc(s.title) || "Набор без названия"}</div>
+    <div class="m">${n}${s.price ? " · £" + s.price : " · цена не указана"}</div></div></a>`;
+}
+async function setsSection() {
+  const box = $app.querySelector("#sets"); if (!box) return;
+  try {
+    const {sets} = await api("sets");
+    box.innerHTML = `<div class="row"><h2>Наборы открыток</h2><button class="btn big soft" id="addSet">${plusIcon()} Добавить набор</button></div>
+      <div class="hint">Несколько открыток в одной коробке, продаётся одним товаром. Набор без цены на сайте не показывается.</div>
+      ${sets.length ? `<div class="grid">${sets.map(setCard).join("")}</div>` : `<div class="empty">Наборов пока нет.</div>`}`;
+    box.querySelector("#addSet").onclick = async e => {
+      e.currentTarget.disabled = true;
+      const {set} = await api("sets", {method: "POST", body: "{}"});
+      location.hash = "#/s/" + set.id;
+    };
+  } catch (e) { box.innerHTML = `<h2>Наборы открыток</h2><div class="save bad">Не загрузилось: ${esc(e.message)}</div>`; }
+}
+
+let cset = null, setTimer = null, setSaving = Promise.resolve(), setPaintings = [];
+async function editSet(id) {
+  const [{set}, {paintings}] = await Promise.all([api("sets/" + id), api("paintings")]);
+  cset = set; setPaintings = paintings;
+  document.title = (cset.title || "Новый набор") + " · Кабинет";
+  const opt = (list, v) => list.map(([k,t]) => `<option value="${k}" ${k===v?"selected":""}>${t}</option>`).join("");
+  $app.innerHTML = `
+    <div class="row">
+      <a class="btn" href="#/">← На главную</a>
+      <div class="statusline"><span class="badge b-${cset.status}" id="st">${setStatus(cset)}</span><span class="save" id="save"></span></div>
+    </div>
+    <h1 id="h">${esc(cset.title) || "Новый набор открыток"}</h1>
+    <div class="hint">Артикул ${esc(cset.sku)}. Всё сохраняется само.</div>
+    <div class="edit">
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <section class="panel">
+          <h3>1. Фото коробки</h3>
+          <div class="photos" id="photos"></div>
+          <input type="file" id="file" accept="image/*" multiple class="sr">
+          <button class="drop" id="drop">Добавить фото</button>
+          <div class="hint">Первое фото будет главным: закрытая коробка. Дальше можно открытую коробку и открытки внутри. Пока фото нет, сайт рисует зелёную коробку с золотой надписью.</div>
+        </section>
+        <section class="panel">
+          <h3>2. Какие открытки внутри</h3>
+          <div class="hint">Отметьте картины, открытки с которых лежат в наборе. Покупатели увидят их маленькими превью. Показываются только опубликованные картины.</div>
+          <div class="photos" id="pick"></div>
+          <div class="hint" id="pickN"></div>
+        </section>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <section class="panel">
+          <h3>3. О наборе</h3>
+          <label>Название на английском
+            <input type="text" data-k="title" value="${esc(cset.title)}" placeholder="Irises, a set of 6 cards"></label>
+          <div style="display:flex;flex-direction:column;gap:8px"><span>Тема</span>
+            <div class="chips" role="group" aria-label="Тема" id="themes">
+              ${SET_THEMES.map(([k,t]) => `<button class="chip green" data-theme="${k}" aria-pressed="${cset.theme===k}">${t}</button>`).join("")}
+            </div></div>
+          <label>Сколько открыток в коробке
+            <input type="number" inputmode="numeric" min="1" max="50" data-k="card_count" value="${cset.card_count ?? ""}" placeholder="например, 6"></label>
+          <label>Описание на английском, для покупателей (необязательно)
+            <textarea data-k="description" placeholder="Six folded cards, blank inside, with envelopes, in a green gift box.">${esc(cset.description)}</textarea></label>
+        </section>
+        <section class="panel">
+          <h3>4. Цена и доставка</h3>
+          <div class="two">
+            <label>Цена набора, £<input type="text" inputmode="decimal" data-k="price" value="${cset.price ?? ""}" placeholder="пока не решено"></label>
+            <label>Вес коробки, г<input type="number" inputmode="numeric" min="1" data-k="weight_g" value="${cset.weight_g ?? ""}" placeholder="взвесить"></label>
+          </div>
+          <label>Как отправляется<select data-k="ship">${opt(SET_SHIP, cset.ship)}</select></label>
+          <div class="hint">Вес нужен, чтобы потом посчитать почту. Large Letter дешевле: подходит, если коробка весит до 750 г и тоньше 2,5 см.</div>
+          <label>Всего коробок, шт<input type="number" inputmode="numeric" min="0" data-k="stock" value="${cset.stock}"></label>
+          <div class="counter">
+            <button data-cs="1" aria-label="Продан ещё один набор">−</button>
+            <div class="n" id="left"></div>
+            <button data-cs="-1" aria-label="Вернуть один набор">+</button>
+          </div>
+        </section>
+        <section class="panel actions" id="actions"></section>
+      </div>
+    </div>`;
+  $app.querySelectorAll("[data-k]").forEach(el => el.addEventListener("input", () => {
+    cset[el.dataset.k] = el.value;
+    if (el.dataset.k === "title") $app.querySelector("#h").textContent = el.value || "Новый набор открыток";
+    if (el.dataset.k === "stock") { cset.stock = Math.max(0, Number(el.value) || 0); cset.sold = Math.min(cset.sold, cset.stock); drawSetLeft(); }
+    if (el.dataset.k === "card_count") drawPick();
+    queueSetSave();
+  }));
+  $app.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
+    cset.theme = b.dataset.theme;
+    $app.querySelectorAll("[data-theme]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    queueSetSave();
+  });
+  $app.querySelectorAll("[data-cs]").forEach(b => b.onclick = () => {
+    cset.sold = Math.max(0, Math.min(cset.stock, cset.sold + Number(b.dataset.cs))); drawSetLeft(); queueSetSave();
+  });
+  drawSetLeft(); drawPick(); drawSetPhotos(); drawSetActions();
+  const file = $app.querySelector("#file"), drop = $app.querySelector("#drop");
+  drop.onclick = () => file.click();
+  file.onchange = () => { addSetFiles([...file.files]); file.value = ""; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addSetFiles([...e.dataTransfer.files]); };
+}
+function drawSetLeft() {
+  const el = $app.querySelector("#left"); if (el) el.innerHTML = `осталось <b>${Math.max(0, cset.stock - cset.sold)}</b> из ${cset.stock}`;
+}
+function drawPick() {
+  const box = $app.querySelector("#pick"); if (!box) return;
+  const on = new Set(cset.cards);
+  box.innerHTML = setPaintings.length ? setPaintings.map(p => {
+    const ph = p.photos.find(x => x.kind !== "back");
+    return `<button type="button" class="ph" data-pick="${p.id}" aria-pressed="${on.has(p.id)}" style="padding:0;cursor:pointer;${on.has(p.id) ? "outline:4px solid var(--acc);outline-offset:-4px" : "opacity:.75"}">
+      ${ph ? `<img src="${img(ph.thumb)}" alt="">` : ""}<span class="main">${on.has(p.id) ? "✓ " : ""}${esc(p.title) || "Без названия"}${p.status === "draft" ? " (черновик)" : ""}</span></button>`;
+  }).join("") : `<div class="hint">Сначала добавьте картины.</div>`;
+  const n = cset.cards.length, want = Number(cset.card_count) || 0;
+  $app.querySelector("#pickN").textContent = `Выбрано: ${n}` + (want ? ` из ${want}` : "") + (want && n > want ? ". Это больше, чем открыток в коробке." : "");
+  box.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.pick);
+    cset.cards = cset.cards.includes(id) ? cset.cards.filter(x => x !== id) : [...cset.cards, id];
+    drawPick(); queueSetSave();
+  });
+}
+function drawSetPhotos(pending = []) {
+  const box = $app.querySelector("#photos");
+  box.innerHTML = cset.photos.map((p, i) => `
+    <div class="ph"><img src="${img(p.thumb)}" alt="Фото ${i + 1}">${i === 0 ? `<span class="main">Главное</span>` : ""}
+      <div class="acts">${i > 0 ? `<button data-main="${i}">Главным</button>` : ""}<button data-del="${i}">Убрать</button></div></div>`).join("")
+    + pending.map(t => `<div class="ph busy">${esc(t)}</div>`).join("");
+  box.querySelectorAll("[data-main]").forEach(b => b.onclick = () => {
+    cset.photos.unshift(cset.photos.splice(Number(b.dataset.main), 1)[0]); drawSetPhotos(); saveSetNow();
+  });
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Точно?"; return; }
+    cset.photos.splice(Number(b.dataset.del), 1); drawSetPhotos(); saveSetNow();
+  });
+}
+async function addSetFiles(files) {
+  files = files.filter(f => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+  const pending = files.map(f => "Загружаю " + f.name + "…");
+  drawSetPhotos(pending);
+  const errors = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    try {
+      const src = await decode(f).catch(() => { throw new Error("этот формат не открылся, попробуйте JPG"); });
+      const large = await variant(src, 2000, 0.86), thumb = await variant(src, 800, 0.8);
+      const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + i).replace(/[^\w-]/g, "");
+      const o = await put(cset.id, id, "orig", f, f.type || "image/heic", "set");
+      const l = await put(cset.id, id, "large", large.blob, large.blob.type, "set");
+      const t = await put(cset.id, id, "thumb", thumb.blob, thumb.blob.type, "set");
+      cset.photos.push({id, orig: o.key, large: l.key, thumb: t.key, w: large.w, h: large.h, bytes: o.bytes + l.bytes + t.bytes});
+      await saveSetNow();
+    } catch (e) { errors.push(f.name + ": " + e.message); }
+    pending.shift(); drawSetPhotos(pending);
+  }
+  if (errors.length) note("Не загрузилось: " + errors.join("; "));
+}
+function drawSetActions() {
+  const box = $app.querySelector("#actions");
+  box.innerHTML = `
+    ${cset.status !== "available" ? `<button class="btn big primary" data-s="available">Показать набор на сайте</button>` : `<button class="btn" data-s="draft">Убрать набор с сайта</button>`}
+    <div class="hint">Чтобы показать на сайте, нужны название и цена.</div>
+    <button class="btn danger" id="del">Удалить набор</button>`;
+  box.querySelector("[data-s]").onclick = async e => {
+    const s = e.currentTarget.dataset.s;
+    if (s === "available" && !String(cset.title).trim()) return note("Напишите название набора.");
+    if (s === "available" && !(Number(String(cset.price ?? "").replace(",", ".")) > 0)) return note("Укажите цену набора.");
+    cset.status = s; await saveSetNow();
+    const st = $app.querySelector("#st"); st.className = "badge b-" + cset.status; st.textContent = setStatus(cset);
+    drawSetActions();
+  };
+  box.querySelector("#del").onclick = async e => {
+    const b = e.currentTarget;
+    if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Нажмите ещё раз, чтобы удалить вместе с фото"; return; }
+    clearTimeout(setTimer); setTimer = null;
+    await api("sets/" + cset.id, {method: "DELETE"}); cset = null;
+    location.hash = "#/";
+  };
+}
+function queueSetSave() {
+  clearTimeout(setTimer);
+  $app.querySelector("#save").textContent = "…";
+  setTimer = setTimeout(saveSetNow, 900);
+}
+function saveSetNow() {
+  clearTimeout(setTimer); setTimer = null;
+  if (!cset) return setSaving;
+  const s = $app.querySelector("#save");
+  const body = {title: cset.title, theme: cset.theme, card_count: cset.card_count, cards: cset.cards, photos: cset.photos,
+    description: cset.description, price: cset.price, weight_g: cset.weight_g, ship: cset.ship, stock: cset.stock, sold: cset.sold, status: cset.status};
+  const id = cset.id;
+  setSaving = setSaving.then(async () => {
+    if (s) { s.className = "save"; s.textContent = "Сохраняю…"; }
+    try { await api("sets/" + id, {method: "PUT", body: JSON.stringify(body)}); if (s) s.textContent = "Сохранено ✓"; }
+    catch (e) { if (s) { s.className = "save bad"; s.textContent = "Не сохранилось: " + e.message + ". Проверьте интернет."; } }
+  });
+  return setSaving;
+}
+
 /* ---------------- Router ---------------- */
 async function route() {
   try {
-    const m = location.hash.match(/^#\/p\/(\d+)/);
-    if (m) { await edit(m[1]); ensureAr(); } else await home();
+    const m = location.hash.match(/^#\/p\/(\d+)/), ms = location.hash.match(/^#\/s\/(\d+)/);
+    if (m) { await edit(m[1]); ensureAr(); } else if (ms) await editSet(ms[1]); else await home();
     window.scrollTo(0, 0);
   } catch (e) {
     $app.innerHTML = `<div class="msg">Не получилось загрузить: ${esc(e.message)}. Обновите страницу.</div>`;
   }
 }
-window.addEventListener("hashchange", async () => { if (saveTimer) await saveNow(); route(); });
-window.addEventListener("beforeunload", e => { if (saveTimer) { saveNow(); e.preventDefault(); } });
+window.addEventListener("hashchange", async () => { if (saveTimer) await saveNow(); if (setTimer) await saveSetNow(); route(); });
+window.addEventListener("beforeunload", e => { if (saveTimer || setTimer) { if (saveTimer) saveNow(); if (setTimer) saveSetNow(); e.preventDefault(); } });
 route();
 </script>
 </body>

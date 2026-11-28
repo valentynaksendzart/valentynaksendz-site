@@ -145,6 +145,19 @@ section{padding-block:48px}
 .card dl{display:grid;grid-template-columns:8.5em 1fr;margin:0}
 .card dt,.card dd{margin:0;padding:10px 0;border-bottom:1px solid var(--rule);font-size:1.02rem}
 .card dt{font-family:var(--font-body);font-size:.78rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:12px}
+/* postcard sets: the drawn box (until there is a photo) and the small card previews */
+.setbox{position:relative;aspect-ratio:4/3;background:radial-gradient(120% 90% at 30% 20%,#2a5a4a,#14352b 70%);border:1px solid rgba(217,188,110,.55);box-shadow:0 1px 2px rgba(0,0,0,.1),0 18px 30px -18px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px;color:var(--gold)}
+.setbox::before{content:"";position:absolute;inset:10px;border:1px solid rgba(217,188,110,.45)}
+.setbox b{font-family:var(--font-display);font-weight:600;font-size:clamp(1.3rem,3.2vw,1.9rem);line-height:1.1}
+.setbox span{font-family:var(--font-body);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase}
+.setphoto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--paper)}
+.set-peek{display:flex;gap:6px;align-items:center}
+.set-peek>*{width:44px;flex:none}.set-peek img,.set-peek canvas{display:block;width:44px;height:44px;object-fit:cover;box-shadow:0 2px 6px -2px rgba(0,0,0,.5)}
+.set-peek .more-n{font-size:.9rem;color:var(--muted);width:auto}
+.set-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px;margin-top:18px}
+.set-cards a{text-decoration:none;color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap:6px}
+.set-cards a:hover{color:var(--gold)}
+.set-section{margin-top:32px}.set-section+.set-section{margin-top:56px}
 .card-box{margin-top:26px;padding-top:20px;border-top:1px solid rgba(217,188,110,.3);display:flex;flex-direction:column;gap:10px;align-items:flex-start}.card-box h3{margin:0}.card-item .btn{margin-top:10px}.card-item a{color:inherit;text-decoration:none}
 .price-row{display:flex;align-items:center;gap:12px;margin-top:26px;flex-wrap:wrap}
 .price-row .label{margin-left:auto}
@@ -510,6 +523,9 @@ const isMulti = w => w && w.panels>1;
 const DEMO_DIPTYCH = {id:"demo-diptych",theme:"wildflowers",title:"Wildflower Meadow (diptych demo)",panels:2,pw:60,h:60,gap:5,w:125,medium:"Acrylic",support:"Cotton canvas",year:2026,price:1400,seed:29,status:"available",
   story:"Demo only: one meadow painted across two square canvases, meant to hang side by side.",reel:null,prints:{paper:null,canvas:null},depth:1.8};
 let LIVE = false; // true once paintings come from the admin panel (/api/paintings)
+// Postcard sets: several cards in one gift box, one product (SKU VK-S-0001). Filled from /api/paintings.
+let SETS = [];
+const SET_THEMES = SITE.cardSetThemes || {};
 const INSTAGRAM = SITE.instagram;
 const hashSeed = s => {let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%997+1};
 const loadImg = src => new Promise(res=>{if(!src)return res(null);const im=new Image();im.decoding="async";im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src});
@@ -520,6 +536,7 @@ async function loadWorks(){
     if(!r.ok) return;
     const data=await r.json(); if(!data||!Array.isArray(data.paintings)) return;
     LIVE=true; const dp=document.getElementById("draftph"); if(dp) dp.remove();
+    SETS=(data.sets||[]).filter(x=>x&&x.price>0);
     WORKS=data.paintings.map(p=>{
       // never hide a published painting: if the size is missing, draw it at the photo's proportions
       // the photo of the back is used only for the back of the 3D view, never as the main picture
@@ -540,6 +557,12 @@ async function loadWorks(){
     await Promise.all(WORKS.map(async w=>{w.img=await loadImg(w.photos[0]&&w.photos[0].thumb)}));
   }catch(e){ /* keep the samples */ }
   if(/[?&]demo=diptych/.test(location.search) && !WORKS.some(w=>w.id===DEMO_DIPTYCH.id)) WORKS.unshift(DEMO_DIPTYCH);
+  // Demo postcard sets for previews (no photo, no real price): add ?demo=sets to the address
+  if(/[?&]demo=sets/.test(location.search) && !SETS.length){
+    const ids=WORKS.map(w=>w.id);
+    SETS=[{id:"s-demo1",sku:"VK-S-DEMO",title:"Irises & Water Lilies (demo)",theme:"mix",count:6,cards:ids.slice(0,6),photos:[],desc:"Demo only: six folded cards, blank inside, with envelopes, in a deep green gift box.",price:18,ship:"large_letter",left:10,demo:true},
+          {id:"s-demo2",sku:"VK-S-DEMO2",title:"Wildflower Meadow (demo)",theme:"wildflowers",count:5,cards:ids.slice(2,7),photos:[],desc:"",price:15,ship:"large_letter",left:0,demo:true}];
+  }
 }
 async function loadLarge(w){ if(w.imgL||!w.photos||!w.photos.length) return; w.imgL=(await loadImg(w.photos[0].src))||w.img; }
 const hasCard = w => !!(w.cards&&w.cards.length);
@@ -927,10 +950,66 @@ function vCards(){
   const list=WORKS.filter(hasCard);
   return `<div class="page-head"><span class="label">Greeting cards</span><h1 style="margin-top:8px">Cards from my paintings</h1>
     <p>Printed from my original paintings, to send to someone you love or to keep. <span class="guess">card details TBC</span></p></div>
+  ${SETS.length?`<section class="set-section"><div class="sec-head"><h2>Card sets in a gift box</h2></div>
+    <p class="theme-intro" style="margin-top:0">Several cards from one theme in a keepsake box, a lovely gift and gentle on postage.</p>
+    <div class="grid" style="margin-top:24px">${SETS.map(setItem).join("")}</div></section>`:""}
+  ${list.length&&SETS.length?`<div class="sec-head set-section"><h2>Single cards</h2></div>`:""}
   ${list.length?`<div class="grid" style="margin-top:32px">${list.map(w=>w.cards.map(c=>`<div class="work card-item"><a href="#${w.id}">${frame(w.id)}</a>
     <div class="meta"><h3><a href="#${w.id}">${esc(w.title)}</a></h3><span class="price">${c.left>0?moneySmall(c.price):"Sold out"}</span></div>
     <span class="spec">${esc(c.format||"Greeting card")}</span>${c.left>0?cardBuy(c):""}<p class="buy-note" data-cardnote></p></div>`).join("")).join("")}</div>`
-  :`<div class="empty-state"><h2>Cards are coming soon</h2><p>Valentyna is preparing greeting cards from her paintings. Follow her on Instagram to hear first.</p><a class="btn" href="${INSTAGRAM}" target="_blank" rel="noopener">@valentynaart_uk on Instagram</a></div>`}`;
+  :SETS.length?"":`<div class="empty-state"><h2>Cards are coming soon</h2><p>Valentyna is preparing greeting cards from her paintings. Follow her on Instagram to hear first.</p><a class="btn" href="${INSTAGRAM}" target="_blank" rel="noopener">@valentynaart_uk on Instagram</a></div>`}`;
+}
+/* ---------- postcard sets ---------- */
+const setTheme = s => SET_THEMES[s.theme] || "";
+const setSpec = s => [s.count?`${s.count} cards`:"", setTheme(s)].filter(Boolean).join(" · ");
+const setShip = s => s.ship==="small_parcel" ? "Sent as a small tracked parcel" : "Posted flat as a Large Letter, so postage stays low";
+// the box: her photo, or a drawn deep green box with gold letters until there is one
+const setBox = (s,i=0) => s.photos&&s.photos[i]?`<img class="setphoto" src="${esc(i?s.photos[i].src:(s.photos[i].thumb||s.photos[i].src))}" alt="${esc(s.title)}, gift box" loading="lazy" decoding="async">`
+  :`<div class="setbox" role="img" aria-label="${esc(s.title)}, gift box"><span>${s.count?`${s.count} cards`:"Card set"}</span><b>${esc(SITE.cardSetBoxText||SITE.artistName)}</b><span>${esc(setTheme(s)||"Greeting cards")}</span></div>`;
+// one small card preview: the painting's photo, or its drawn placeholder
+const setThumb = id => {const w=WORKS.find(x=>x.id===id); if(!w) return ""; const ph=w.photos&&w.photos[0];
+  return ph&&ph.thumb?`<img src="${esc(ph.thumb)}" alt="${esc(w.title)}" loading="lazy" decoding="async">`:`<canvas data-work="${w.id}" role="img" aria-label="${esc(w.title)}"></canvas>`};
+const setCards = s => (s.cards||[]).filter(id=>WORKS.some(w=>w.id===id));
+const setBuy = s => s.left>0?`<button class="btn ghost" type="button" data-buycard="${esc(s.sku)}">Buy set · ${moneySmall(s.price)}</button>`:`<button class="btn ghost" type="button" disabled>Sold out</button>`;
+function setItem(s){
+  const cs=setCards(s), shown=cs.slice(0,4);
+  return `<div class="work card-item"><a href="#${s.id}">${setBox(s)}</a>
+    <div class="meta"><h3><a href="#${s.id}">${esc(s.title)}</a></h3><span class="price">${s.left>0?moneySmall(s.price):"Sold out"}</span></div>
+    <span class="spec">${esc(setSpec(s))}</span>
+    ${shown.length?`<a class="set-peek" href="#${s.id}" aria-label="See the cards in this set">${shown.map(setThumb).join("")}${cs.length>shown.length?`<span class="more-n">+${cs.length-shown.length}</span>`:""}</a>`:""}
+    ${s.left>0?setBuy(s):""}<p class="buy-note" data-cardnote></p></div>`;
+}
+function vSet(s){
+  const cs=setCards(s), ph=s.photos||[];
+  return `<p class="crumbs"><a href="#cards" data-back>← All cards</a></p>
+  <div class="piece">
+    <div class="viewer">
+      <div class="main-shot" id="setMain">${setBox(s)}</div>
+      ${ph.length>1?`<div class="thumbs" role="group" aria-label="Photos">${ph.map((p,i)=>`<button type="button" data-setph="${i}" aria-pressed="${i===0}"><img src="${esc(p.thumb)}" alt="Photo ${i+1}" style="display:block;width:100%;aspect-ratio:1;object-fit:cover"></button>`).join("")}</div>`:""}
+    </div>
+    <div class="info">
+      <span class="label theme-link">Card set${setTheme(s)?" · "+esc(setTheme(s)):""}</span>
+      <h1>${esc(s.title)}</h1>
+      ${s.desc?`<p style="margin-top:12px">${esc(s.desc)}</p>`:""}
+      <div class="card"><dl>
+        ${s.count?`<dt>In the box</dt><dd>${s.count} greeting cards</dd>`:""}
+        <dt>Printed from</dt><dd>Valentyna's original paintings</dd>
+        <dt>Delivery</dt><dd>${setShip(s)}. Postage is added at checkout. <span class="guess">TBC</span></dd>
+      </dl></div>
+      <div class="price-row"><span class="price-big">${s.left>0?moneySmall(s.price):"Sold out"}</span>${s.left>0?curPick():""}<span class="label">One gift box</span></div>${s.left>0?curNote():""}
+      ${s.left>0?`<button class="btn wide" type="button" data-buycard="${esc(s.sku)}" style="margin-top:14px">Buy this set</button>`:""}<p class="buy-note" data-cardnote></p>
+      ${s.demo?`<p class="buy-note"><span class="guess">demo</span> placeholder set, price and contents not real</p>`:""}
+    </div>
+  </div>
+  ${cs.length?`<section style="border-top:1px solid var(--rule)"><div class="sec-head"><h2>The cards inside</h2></div>
+    <div class="set-cards">${cs.map(id=>{const w=WORKS.find(x=>x.id===id);return `<a href="#${w.id}">${frame(w.id)}<span>${esc(w.title)}</span></a>`}).join("")}</div></section>`:""}`;
+}
+function bindSet(s){
+  document.querySelectorAll("[data-setph]").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("[data-setph]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    $("#setMain").innerHTML=setBox(s,+b.dataset.setph);
+  }));
+  bindCardBuy(document);
 }
 function vPrints(){
   return `<div class="page-head"><span class="label">Limited editions</span><h1 style="margin-top:8px">Prints, only ${EDITION} of each</h1>
@@ -961,6 +1040,8 @@ function vShipping(){
         <tr><td>Australia &amp; New Zealand</td><td>Yes</td><td>Agreed with the artist <span class="guess">TBC</span></td></tr>
         <tr><td>South Africa</td><td>Not at the moment</td><td>Write to me to discuss</td></tr>
       </tbody></table></div>
+    <h2>Cards and card sets</h2>
+    <p>Greeting cards and card sets are small and light, so they travel separately from paintings, by tracked post as a flat Large Letter or a small parcel. Postage is shown at checkout. <span class="guess">TBC</span></p>
     <h2>Customs and taxes</h2>
     <p>Import duties and local taxes are set by your country and paid by you when the parcel arrives.</p>
     <h2>Returns</h2>
@@ -1359,12 +1440,13 @@ function route(){
   cleanups.forEach(f=>{try{f()}catch(e){}}); cleanups=[];
   const cine=$("#cine"); cine.hidden=true; cine.innerHTML="";
   const v = $("#view"); let html, nav="";
-  const w = WORKS.find(x=>x.id===h);
+  const w = WORKS.find(x=>x.id===h), cs = !w && SETS.find(x=>x.id===h);
   if(prevH!==null)POS[prevH]=scrollY;
   const backH = (prevH&&prevH!==h&&(prevH==="home"||prevH==="gallery"||THEMES[prevH]))?prevH:(BACKH||"gallery");
   if(!w)BACKH=null; else if(prevH!==h)BACKH=backH;
   const restore=backNext&&POS[h]!=null?POS[h]:0; backNext=false; const hPrev=prevH; prevH=h;
   if(w){html=vPiece(w);nav="gallery"}
+  else if(cs){html=vSet(cs);nav="cards"}
   else if(THEMES[h]){html=vGallery(h);nav="gallery"}
   else if(h==="gallery"){html=vGallery(null);nav="gallery"}
   else if(h==="prints"){html=vPrints();nav="prints"}
@@ -1374,8 +1456,8 @@ function route(){
   else if(h==="contact"){html=vContact();nav="contact"}
   else html=vHome();
   window.scrollTo(0,0);
-  v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v);
-  if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact"].includes(h)) buildHall();
+  v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v); if(cs) bindSet(cs);
+  if(!w && !cs && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact"].includes(h)) buildHall();
   document.querySelectorAll("nav.main a").forEach(a=>{if(a.dataset.nav===nav)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
   setMeta(w,h);
   // back to the home carousel after opening a painting from the finished wall: go to the wall again, even if the page height changed meanwhile
@@ -1388,6 +1470,7 @@ function setMeta(w,h){
   let t="Valentyna Ksendz Art", d=META_DESC;
   if(w){t=w.title+" by Valentyna Ksendz";d=(w.story||(w.title+", original painting by Valentyna Ksendz.")).replace(/\s+/g," ").slice(0,155)}
   else if(THEMES[h]){t=(THEMES[h].name||h)+" | Valentyna Ksendz Art"}
+  else if(SETS.some(x=>x.id===h)){const s=SETS.find(x=>x.id===h);t=s.title+" | Card set by Valentyna Ksendz";if(s.desc)d=s.desc.slice(0,155)}
   else if(names[h]){t=names[h]+" | Valentyna Ksendz Art"}
   document.title=t; document.querySelector('meta[name="description"]').content=d;
 }
