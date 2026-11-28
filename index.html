@@ -975,7 +975,7 @@ function vShipping(){
 }
 function vAbout(){
   return `<div class="about">
-    ${SITE.artistPhoto?`<img class="portrait-img" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" decoding="async">`:`<div class="portrait"><span class="label">Artist photo</span><span>Placeholder: Valentyna at the easel</span></div>`}
+    ${(SITE.artistPortrait||SITE.artistPhoto)?`<img class="portrait-img" src="${esc(SITE.artistPortrait||SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" width="720" height="900" decoding="async">`:`<div class="portrait"><span class="label">Artist photo</span><span>Placeholder: Valentyna at the easel</span></div>`}
     <div class="prose">
       <span class="label">About the artist</span>
       <h1 style="font-size:clamp(2rem,4vw,3rem)">Valentyna Ksendz</h1>
@@ -1008,8 +1008,8 @@ function contactRows(){
   if(c.phone) rows.push(["Phone",`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,""))}">${esc(c.phone)}</a>`]);
   if(c.address) rows.push(["Address",esc(c.address).replace(/\n/g,"<br>")]);
   if(link(c.instagram)) rows.push(["Instagram",`<a href="${esc(c.instagram)}" target="_blank" rel="noopener">${esc(SITE.instagramHandle||nice(c.instagram))}</a>`]);
-  if(link(c.facebook)) rows.push(["Facebook",`<a href="${esc(c.facebook)}" target="_blank" rel="noopener">${esc(nice(c.facebook))}</a>`]);
-  if(link(c.etsy)) rows.push(["Etsy shop",`<a href="${esc(c.etsy)}" target="_blank" rel="noopener">${esc(nice(c.etsy))}</a>`]);
+  if(link(c.facebook)) rows.push(["Facebook",`<a href="${esc(c.facebook)}" target="_blank" rel="noopener">${esc(SITE.artistName||"Facebook")}</a>`]);
+  if(link(c.etsy)) rows.push(["Etsy shop",`<a href="${esc(c.etsy)}" target="_blank" rel="noopener">${esc((c.etsy.match(/\/shop\/([^/?#]+)/)||[])[1]||nice(c.etsy))}</a>`]);
   return rows;
 }
 function vContact(){
