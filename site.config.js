@@ -14,7 +14,10 @@ window.SITE_CONFIG = {
   // Photo: put the file in the /assets folder and write its path here, e.g. "/assets/valentyna.jpg".
   // Empty = no photo, only the name (nothing broken shows).
   // Главная, верх: имя крупно и фото художницы. Пусто = фото не показывается.
-  artistPhoto: "",
+  artistPhoto: "/assets/valentyna-face.webp",
+  // About page: a larger portrait (4:5). Empty = uses artistPhoto.
+  // Страница About: большое фото (4:5). Пусто = берётся artistPhoto.
+  artistPortrait: "/assets/valentyna.webp",
   homeKicker: "Wildflower artist",
   homeTagline: "Nature in every brushstroke",
 
@@ -26,8 +29,8 @@ window.SITE_CONFIG = {
     phone: "",     // TBC, international format, e.g. "+44 7700 900000"
     address: "",   // TBC, optional; use \n for a new line, e.g. "Studio name\nTown, Postcode"
     instagram: "https://www.instagram.com/valentynaart_uk/",
-    facebook: "",  // TBC, full link, e.g. "https://www.facebook.com/..."
-    etsy: ""       // TBC, full link, e.g. "https://www.etsy.com/shop/..."
+    facebook: "https://www.facebook.com/share/1E2qqcZawB/?mibextid=wwXIfr",
+    etsy: "https://www.etsy.com/shop/ArtStudioValentyna"
   },
   // SKU prefix for products (must match SKU_PREFIX in lib/site.js)
   skuPrefix: "VK",
