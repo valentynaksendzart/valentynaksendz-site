@@ -188,7 +188,7 @@ async function edit(id) {
           <div class="photos" id="photos"></div>
           <input type="file" id="file" accept="image/*" multiple class="sr">
           <button class="drop" id="drop">Добавить фото</button>
-          <div class="hint">Можно загружать в полном качестве, прямо с телефона. Сайт сам сделает лёгкие копии. Первое фото будет главным. Если сфотографируете картину сзади, нажмите на этом фото «Это оборот»: сайт покажет его, когда картину поворачивают.</div>
+          <div class="hint">Можно загружать в полном качестве, прямо с телефона. Сайт сам сделает лёгкие копии. Первое фото будет главным. Фото обратной стороны: загрузите его и нажмите на нём «Это оборот». На сайте оно будет последним, с подписью «Back of the canvas», и его же сайт покажет сзади, когда картину поворачивают в 3D.</div>
           <div class="hint" id="multiPhotoHint"></div>
         </section>
         <section class="panel">
@@ -401,7 +401,10 @@ function drawPhotos(pending = []) {
   box.querySelectorAll("[data-back]").forEach(b => b.onclick = () => {
     const p = cur.photos[Number(b.dataset.back)];
     if (p.kind !== "back") cur.photos.forEach(x => { if (x.kind === "back") x.kind = "art"; });
-    p.kind = p.kind === "back" ? "art" : "back"; drawPhotos(); saveNow();
+    p.kind = p.kind === "back" ? "art" : "back";
+    // the back goes to the end of the list, the same place it has on the site
+    if (p.kind === "back") cur.photos.push(cur.photos.splice(cur.photos.indexOf(p), 1)[0]);
+    drawPhotos(); saveNow();
   });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Точно?"; return; }

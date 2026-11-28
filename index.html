@@ -211,6 +211,17 @@ table.zones th{font-family:var(--font-body);font-size:.78rem;letter-spacing:.1em
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:56px;align-items:start;padding-block:40px}
 .portrait{aspect-ratio:4/5;max-width:100%;background:repeating-linear-gradient(135deg,var(--rule) 0 1px,transparent 1px 14px),var(--paper);border:1px dashed var(--gold-deep);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--muted);text-align:center;padding:24px}
 
+.portrait-img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:4px}
+.contact{max-width:640px;padding-block:40px}
+.contact h1{font-size:clamp(2rem,4vw,3rem);margin-top:6px}
+.contact .lede{margin-top:14px;color:var(--muted);font-size:1.1rem}
+.contact-list{margin:28px 0 0;display:grid;grid-template-columns:auto 1fr;gap:0 24px;border-top:1px solid var(--rule)}
+.contact-list dt,.contact-list dd{margin:0;padding:16px 0;border-bottom:1px solid var(--rule)}
+.contact-list dt{color:var(--muted);font-size:.95rem}
+.contact-list dd{font-size:1.15rem;overflow-wrap:anywhere}
+.contact-list a{color:var(--gold);text-underline-offset:3px}
+@media (max-width:480px){.contact-list{grid-template-columns:1fr}.contact-list dt{padding-bottom:0;border-bottom:0}.contact-list dd{padding-top:2px}}
+.shot-cap{margin:0 0 8px;color:var(--muted);font-size:.95rem}
 footer.site{border-top:1px solid var(--rule);padding-block:32px;font-size:1rem;background:#12302a;color:var(--muted)}
 footer.site .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
 footer.site a{text-decoration:none}footer.site a:hover{color:var(--gold)}
@@ -302,10 +313,18 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
 .cine-copy{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-block:0 9vh;pointer-events:none;background:linear-gradient(to top,rgba(15,42,34,.94) 0%,rgba(15,42,34,.82) 38%,rgba(15,42,34,0) 68%)}
 .cine-copy .wrap{width:100%}
 .cine-intro{padding-block:28px 22px;text-align:center}
+.cine-intro .artist{display:flex;align-items:center;justify-content:center;gap:18px}
+.cine-intro .artist-name{display:flex;flex-direction:column;align-items:center}
+.cine-intro .has-photo .artist-name{align-items:flex-start;text-align:left}
+.cine-intro .kicker{font-family:var(--font-body);font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:var(--hall-muted)}
+.cine-intro .artist-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none}
 @media (max-width:760px){
   .draftbar{display:none}
   .cine-intro{padding-block:8px 6px}
-  .cine-intro h1{font-size:1.45rem}
+  .cine-intro h1{font-size:2rem;line-height:1.1}
+  .cine-intro .kicker{font-size:.68rem}
+  .cine-intro .artist{gap:12px}
+  .cine-intro .artist-photo{width:64px;height:64px}
   .cine-intro .tagline{font-size:.98rem;margin-top:0}
   .cine-intro .ctas{margin-top:8px;gap:8px}
   .cine-intro .btn{padding:7px 14px;font-size:.95rem}
@@ -426,6 +445,7 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
       <a href="#cards" data-nav="cards">Cards</a>
       <a href="#shipping" data-nav="shipping">Shipping &amp; returns</a>
       <a href="#about" data-nav="about">About</a>
+      <a href="#contact" data-nav="contact">Contact</a>
     </nav>
     <div class="cur" id="curBar" role="group" aria-label="Currency"></div>
   </div>
@@ -441,12 +461,9 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
       <span>Oil &amp; acrylic on linen canvas · Ships worldwide</span>
     </div>
     <div class="fcol">
-      <a href="#gallery">Paintings</a><a href="#prints">Limited prints</a><a href="#cards">Greeting cards</a><a href="#shipping">Shipping &amp; returns</a><a href="#about">About the artist</a>
+      <a href="#gallery">Paintings</a><a href="#prints">Limited prints</a><a href="#cards">Greeting cards</a><a href="#shipping">Shipping &amp; returns</a><a href="#about">About the artist</a><a href="#contact">Contact</a>
     </div>
-    <div class="fcol">
-      <span>Instagram: <a href="https://www.instagram.com/valentynaart_uk/" target="_blank" rel="noopener">@valentynaart_uk</a></span>
-      <span>Email: hello@yourdomain <span class="guess">TBC</span></span>
-    </div>
+    <div class="fcol" id="footContact"></div>
   </div>
 </footer>
 
@@ -628,7 +645,7 @@ function panelsHTML(w,ph){
   const n=w.panels, pw=w.pw, h=w.h, W=w.w, A=ph.w&&ph.h?ph.w/ph.h:n*pw/h, Wi=Math.max(n*pw,h*A), Hi=Wi/A, x0=(Wi-n*pw)/2, y0=(Hi-h)/2;
   return `<div class="panels" role="img" aria-label="${esc(w.title)}, ${PANEL_NAME[n].toLowerCase()} on ${NUM_WORD[n]} canvases" style="gap:${(w.gap/W*100).toFixed(3)}%;aspect-ratio:${W}/${h}">${Array.from({length:n},(_,i)=>`<div style="flex:0 0 ${(pw/W*100).toFixed(3)}%"><img src="${ph.src}" alt="" style="width:${(Wi/pw*100).toFixed(3)}%;left:${(-(x0+i*pw)/pw*100).toFixed(3)}%;top:${(-y0/h*100).toFixed(3)}%"></div>`).join("")}</div>`;
 }
-const shotHTML = (w,i) => i===0&&isMulti(w)&&!w.noSize ? `<div class="frame multi">${panelsHTML(w,w.photos[0])}</div>` : `<div class="frame"><img src="${w.photos[i].src}" alt="${esc(w.title)}, painting by Valentyna Ksendz"${i===0?` fetchpriority="high"`:""} decoding="async"${w.photos[i].w?` width="${w.photos[i].w}" height="${w.photos[i].h}"`:""} style="display:block;width:100%;height:auto"></div>`;
+const shotHTML = (w,i) => i===0&&isMulti(w)&&!w.noSize ? `<div class="frame multi">${panelsHTML(w,w.photos[0])}</div>` : `${w.photos[i].kind==="back"?`<p class="shot-cap">Back of the canvas: how the painting arrives, ready to hang</p>`:""}<div class="frame"><img src="${w.photos[i].src}" alt="${esc(w.title)}, ${w.photos[i].kind==="back"?"back of the canvas":"painting by Valentyna Ksendz"}"${i===0?` fetchpriority="high"`:""} decoding="async"${w.photos[i].w?` width="${w.photos[i].w}" height="${w.photos[i].h}"`:""} style="display:block;width:100%;height:auto"></div>`;
 function drawShot(cv,work,kind){
   const ratio = work.h/work.w;
   let W,H;
@@ -784,7 +801,7 @@ function vPiece(w){
       </div>
       <div id="pane-photos">
         ${w.photos&&w.photos.length?`<div class="main-shot" id="mainShot">${shotHTML(w,0)}</div>
-        ${w.photos.length>1?`<div class="thumbs" role="group" aria-label="Photos">${w.photos.map((ph,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}" aria-label="${esc(w.title)}, photo ${i+1}"><img src="${ph.thumb}" alt="" decoding="async" loading="lazy" style="display:block;width:100%;aspect-ratio:1;object-fit:cover"></button>`).join("")}</div>`:""}`
+        ${w.photos.length>1?`<div class="thumbs" role="group" aria-label="Photos">${w.photos.map((ph,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}" aria-label="${esc(w.title)}, ${ph.kind==="back"?"back of the canvas":"photo "+(i+1)}"><img src="${ph.thumb}" alt="" decoding="async" loading="lazy" style="display:block;width:100%;aspect-ratio:1;object-fit:cover">${ph.kind==="back"?"Back of the canvas":""}</button>`).join("")}</div>`:""}`
         :`<div class="main-shot" id="mainShot">${frame(w.id,"front","Front · placeholder")}</div>
         <div class="thumbs" role="group" aria-label="Photos">${shots.map(([k,l],i)=>`<button type="button" data-shot="${k}" data-label="${l}" aria-pressed="${i===0}"><canvas data-work="${w.id}" data-kind="${k}"></canvas>${l}</button>`).join("")}</div>`}
       </div>
@@ -958,7 +975,7 @@ function vShipping(){
 }
 function vAbout(){
   return `<div class="about">
-    <div class="portrait"><span class="label">Artist photo</span><span>Placeholder: Valentyna at the easel</span></div>
+    ${SITE.artistPhoto?`<img class="portrait-img" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" decoding="async">`:`<div class="portrait"><span class="label">Artist photo</span><span>Placeholder: Valentyna at the easel</span></div>`}
     <div class="prose">
       <span class="label">About the artist</span>
       <h1 style="font-size:clamp(2rem,4vw,3rem)">Valentyna Ksendz</h1>
@@ -970,6 +987,41 @@ function vAbout(){
     </div>
   </div>`;
 }
+
+/* Top of the home page: the artist's name in big letters, her photo beside it when site.config.js has one. */
+function introHTML(){
+  return `<div class="cine-intro wrap">
+      <div class="artist${SITE.artistPhoto?" has-photo":""}">
+        ${SITE.artistPhoto?`<img class="artist-photo" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" width="96" height="96" decoding="async" onerror="this.remove()">`:""}
+        <div class="artist-name">${SITE.homeKicker?`<span class="kicker">${esc(SITE.homeKicker)}</span>`:""}<h1>${esc(SITE.artistName)}</h1></div>
+      </div>
+      ${SITE.homeTagline?`<div class="tagline">${esc(SITE.homeTagline)}</div>`:""}
+      <div class="ctas"><a class="btn" href="#gallery">See the paintings</a><a class="btn ghost" href="#prints">Prints</a></div>
+    </div>`;
+}
+/* Contact details from site.config.js; empty ones are left out. */
+const CONTACT = SITE.contact||{};
+function contactRows(){
+  const c=CONTACT, rows=[], link=u=>/^https?:\/\//.test(u||"");
+  const nice=u=>u.replace(/^https?:\/\/(www\.)?/,"").replace(/\/$/,"");
+  if(c.email) rows.push(["Email",`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`]);
+  if(c.phone) rows.push(["Phone",`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,""))}">${esc(c.phone)}</a>`]);
+  if(c.address) rows.push(["Address",esc(c.address).replace(/\n/g,"<br>")]);
+  if(link(c.instagram)) rows.push(["Instagram",`<a href="${esc(c.instagram)}" target="_blank" rel="noopener">${esc(SITE.instagramHandle||nice(c.instagram))}</a>`]);
+  if(link(c.facebook)) rows.push(["Facebook",`<a href="${esc(c.facebook)}" target="_blank" rel="noopener">${esc(nice(c.facebook))}</a>`]);
+  if(link(c.etsy)) rows.push(["Etsy shop",`<a href="${esc(c.etsy)}" target="_blank" rel="noopener">${esc(nice(c.etsy))}</a>`]);
+  return rows;
+}
+function vContact(){
+  const rows=contactRows();
+  return `<div class="contact">
+    <span class="label">Contact</span>
+    <h1>Get in touch</h1>
+    ${CONTACT.intro?`<p class="lede">${esc(CONTACT.intro)}</p>`:""}
+    ${rows.length?`<dl class="contact-list">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`:`<p class="lede">Contact details are coming soon.</p>`}
+  </div>`;
+}
+(()=>{const f=document.getElementById("footContact"); if(f) f.innerHTML=contactRows().filter(([k])=>k!=="Address").map(([k,v])=>`<span>${k}: ${v}</span>`).join("")})();
 
 /* ---------- shared animation helpers ---------- */
 let cleanups = [];
@@ -1015,7 +1067,7 @@ function buildCarousel(){
   const el=$("#cine"); el.hidden=false; el.className="cw";
   const hdr=document.querySelector("header.site").offsetHeight;
   el.style.setProperty("--hdr",hdr+"px");
-  const VH=stableVH(), vw=innerWidth, H=Math.max(480,VH-hdr), INTRO=112, still=REDUCED;
+  const VH=stableVH(), vw=innerWidth, H=Math.max(480,VH-hdr), INTRO=SITE.artistPhoto?150:128, still=REDUCED;
   const slide=(w,i)=>{
     const cueOn=i===0&&!still&&H>=760, CUE=cueOn?56:0; // the "Scroll" hint goes under the title and price, never over them
     const availW=Math.min(vw*.76,420), availH=H-(i===0?INTRO:0)-150-CUE;
@@ -1023,7 +1075,7 @@ function buildCarousel(){
     const sc=Math.min(availW/w.w,availH/w.h)*fac, W=Math.round(w.w*sc), Hh=Math.round(w.h*sc);
     const sh=Math.min(H,Hh+(i===0?INTRO:0)+(i===0?190:140)+CUE); // slide only as tall as its painting + title, so paintings sit closer together
     return `<section class="cw-slide" style="height:${sh}px"><div class="cw-wall"></div><i class="cw-glow"></i>
-      ${i===0?`<div class="cine-intro wrap"><h1>Wildflower Artist</h1><div class="tagline">Nature in every brushstroke</div><div class="ctas"><a class="btn" href="#gallery">See the paintings</a><a class="btn ghost" href="#prints">Prints</a></div></div>`:""}
+      ${i===0?introHTML():""}
       <a class="cw-art${isMulti(w)?" multi":""}" href="#${w.id}" style="width:${W}px;height:${Hh}px" aria-label="${esc(w.title)}"><canvas data-cw="${w.id}"></canvas></a>
       <a class="cw-plate" href="#${w.id}"><b>${esc(w.title)}</b><span>${w.status==="sold"?"Sold":money(w.price)}</span></a>
       ${cueOn?`<div class="scroll-cue" id="cue">Scroll<i></i></div>`:""}</section>`};
@@ -1135,11 +1187,7 @@ function buildHall(){
   const FRONT=700, LEN=L+FRONT;
   const items = side.map((w,i)=>{const left=i%2===0, z=-380-i*ZSTEP, y=mobile?(Math.floor(i/2)%2?HH*.2:-HH*.2):-30;
     return art(w,left?-HW/2+4:HW/2-4,y,z,left?90:-90)}).join("");
-  el.innerHTML=`<div class="cine-intro wrap">
-      <h1>Wildflower Artist</h1>
-      <div class="tagline">Nature in every brushstroke</div>
-      <div class="ctas"><a class="btn" href="#gallery">See the paintings</a><a class="btn ghost" href="#prints">Prints</a></div>
-    </div>
+  el.innerHTML=`${introHTML()}
     <div class="track" style="${still?"":`height:${Math.round(Math.max(300,L/10))}vh`}"><div class="stage"><div class="zoomer" style="--persp:${mobile?640:800}px"><div class="world" id="world">
       <div class="hall-floor" style="width:${HW}px;height:${LEN}px;transform:translate3d(${-HW/2}px,${HH/2}px,${FRONT}px) rotateX(-90deg)"></div>
       <div class="hall-wall" style="width:${LEN}px;height:${HH}px;transform:translate3d(${-HW/2}px,${-HH/2}px,${FRONT}px) rotateY(90deg)"></div>
@@ -1323,10 +1371,11 @@ function route(){
   else if(h==="cards"){html=vCards();nav="cards"}
   else if(h==="shipping"){html=vShipping();nav="shipping"}
   else if(h==="about"){html=vAbout();nav="about"}
+  else if(h==="contact"){html=vContact();nav="contact"}
   else html=vHome();
   window.scrollTo(0,0);
   v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v);
-  if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about"].includes(h)) buildHall();
+  if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact"].includes(h)) buildHall();
   document.querySelectorAll("nav.main a").forEach(a=>{if(a.dataset.nav===nav)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
   setMeta(w,h);
   // back to the home carousel after opening a painting from the finished wall: go to the wall again, even if the page height changed meanwhile
@@ -1335,7 +1384,7 @@ function route(){
 /* Page title + description per view (search engines and browser tabs). */
 const META_DESC = document.querySelector('meta[name="description"]').content;
 function setMeta(w,h){
-  const names={gallery:"Gallery",prints:"Prints",cards:"Cards",shipping:"Shipping & returns",about:"About the artist"};
+  const names={gallery:"Gallery",prints:"Prints",cards:"Cards",shipping:"Shipping & returns",about:"About the artist",contact:"Contact"};
   let t="Valentyna Ksendz Art", d=META_DESC;
   if(w){t=w.title+" by Valentyna Ksendz";d=(w.story||(w.title+", original painting by Valentyna Ksendz.")).replace(/\s+/g," ").slice(0,155)}
   else if(THEMES[h]){t=(THEMES[h].name||h)+" | Valentyna Ksendz Art"}

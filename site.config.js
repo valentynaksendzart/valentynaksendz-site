@@ -9,6 +9,26 @@ window.SITE_CONFIG = {
   artistName: "Valentyna Ksendz",
   siteTitle: "Valentyna Ksendz Art",
   instagramHandle: "@valentynaart_uk",
+
+  // Home page, top: the artist's name in big letters, with her photo next to it.
+  // Photo: put the file in the /assets folder and write its path here, e.g. "/assets/valentyna.jpg".
+  // Empty = no photo, only the name (nothing broken shows).
+  // Главная, верх: имя крупно и фото художницы. Пусто = фото не показывается.
+  artistPhoto: "",
+  homeKicker: "Wildflower artist",
+  homeTagline: "Nature in every brushstroke",
+
+  // Contact page (menu "Contact") and footer. Any empty field is simply not shown.
+  // Страница Contact и подвал сайта. Пустые поля не показываются.
+  contact: {
+    intro: "Questions about a painting, a print or delivery to your country? Write to me, I will be glad to help.",
+    email: "",     // TBC from Valentyna, e.g. "hello@example.com"
+    phone: "",     // TBC, international format, e.g. "+44 7700 900000"
+    address: "",   // TBC, optional; use \n for a new line, e.g. "Studio name\nTown, Postcode"
+    instagram: "https://www.instagram.com/valentynaart_uk/",
+    facebook: "",  // TBC, full link, e.g. "https://www.facebook.com/..."
+    etsy: ""       // TBC, full link, e.g. "https://www.etsy.com/shop/..."
+  },
   // SKU prefix for products (must match SKU_PREFIX in lib/site.js)
   skuPrefix: "VK",
 
