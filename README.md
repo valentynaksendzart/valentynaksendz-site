@@ -40,6 +40,17 @@ Greeting cards live in the `products` table (D1), one row per card, linked to a 
 cards `VK-C-0001` (number = database id). `GET /api/paintings` returns each painting's
 `sku` and its on-sale `cards`, so a checkout can be added later on top of these SKUs.
 
+### Postcard sets (card sets in a gift box)
+
+Several cards in one box, sold as one product: table `card_sets` (D1), SKU `VK-S-0001`. Fields: title, theme
+(`angels`, `wildflowers`, `irises`, `waterlilies`, `floral`, `mix`; names for buyers in `cardSetThemes` in
+`site.config.js`), `card_count`, `cards` (JSON list of painting ids printed in the set, shown as previews),
+`photos` (box photos, stored in R2 under `s/<set id>/`), `price_p` in pence, `weight_g`, `ship`
+(`large_letter` or `small_parcel`), `stock` / `sold`, `status`. Admin: «Наборы открыток» on the admin home,
+editor at `/admin/#/s/<id>`. `GET /api/paintings` returns on-sale sets (status available and a price) as `sets`;
+the site shows them at the top of the Cards page, each with its own page `#s-<id>`. Without a box photo the site
+draws a deep green box with gold letters. Add `?demo=sets` to see two placeholder sets.
+
 ### Diptychs and triptychs
 
 One artwork painted across 2-4 separate canvases is one painting row with `panels` > 1.
