@@ -533,7 +533,9 @@ const hasPrints = w => !!(w.prints&&(w.prints.paper||w.prints.canvas));
 const emptyHTML = () => `<div class="empty-state"><h2>New paintings are on their way</h2><p>Valentyna is photographing her latest work. Follow her on Instagram to see new paintings first.</p><a class="btn" href="${INSTAGRAM}" target="_blank" rel="noopener">@valentynaart_uk on Instagram</a></div>`;
 const EDITION = SITE.edition;
 // framing options (Valentyna's request); prices and suppliers TBC. cm = moulding width, gap = float gap shown around the canvas
-const FRAMES = SITE.frames;
+// SITE.framesEnabled=false hides framing everywhere (paintings are sold unframed, on the stretcher)
+const FRAMES_ENABLED = SITE.framesEnabled === true;
+const FRAMES = FRAMES_ENABLED ? SITE.frames : SITE.frames.filter(f=>f.id==="none");
 let currentFrame = "none";
 const CAN3D = typeof CSS!=="undefined" && CSS.supports && CSS.supports("transform-style","preserve-3d");
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -807,12 +809,12 @@ function vPiece(w){
       ${w.status==="sold"
         ? `<p class="buy-note">This original has found its home. Limited prints are still available below.</p>`
         : `<button class="btn wide" type="button" id="buyOrig" style="margin-top:14px">Buy the original</button><p class="buy-note" id="buyNote"></p>
-        <details class="frames"><summary>Framing options</summary>
+        ${FRAMES_ENABLED?`<details class="frames"><summary>Framing options</summary>
           <p class="frame-note">Choose a frame, or keep it as it is. <span class="guess">frames &amp; prices TBC</span></p>
           ${FRAMES.map((f,i)=>`<label class="frame-opt"><input type="radio" name="frame" id="frame-${f.id}" value="${f.id}" ${i===0?"checked":""}><span class="sw" style="background:${f.sw}" aria-hidden="true"></span><span><b>${f.name}</b><small>${f.desc}</small></span><span class="fp">${f.price}</span></label>`).join("")}
           <p class="frame-note" id="frameNote"></p>
           ${CAN3D?`<button type="button" class="linkbtn" id="seeFrame">See it framed on a wall</button>`:""}
-        </details>`}
+        </details>`:""}`}
 
       <details class="terms"><summary>Delivery &amp; returns</summary>
         <h3>Delivery: worldwide, with insurance</h3>
