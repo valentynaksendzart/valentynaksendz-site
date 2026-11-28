@@ -43,7 +43,13 @@ window.SITE_CONFIG = {
   instagram: "https://www.instagram.com/valentynaart_uk/",
   edition: 10,
 
-  // Frame options under 'Buy original' (prices TBC)
+  // Framing: switched OFF for now (Valentyna, 28 Nov 2026: no frames for the time being;
+  // many buyers don't want a frame on an oil painting, and frames complicate shipping).
+  // Set to true to bring back the "Framing options" section and framed preview on the wall.
+  // Рамки ВЫКЛЮЧЕНЫ пока что. Чтобы вернуть, поставьте true.
+  framesEnabled: false,
+
+  // Frame options under 'Buy original' (prices TBC); used only when framesEnabled is true
   frames: [
   {id:"none",name:"No frame",desc:"Painted edges, ready to hang as it is",price:"Included",sw:"repeating-linear-gradient(45deg,#4b6b5f 0 4px,#3a5a4e 4px 8px)"},
   {id:"oak",name:"Natural oak floating frame",desc:"Light wood with a small shadow gap around the canvas",price:"+ price TBC",cm:2.5,gap:.8,bg:"linear-gradient(135deg,#d7b68a,#b38d5f)",sw:"linear-gradient(135deg,#d7b68a,#b38d5f)"},
