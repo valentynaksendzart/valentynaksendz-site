@@ -17,7 +17,7 @@ window.SITE_CONFIG = {
   artistPhoto: "/assets/valentyna-face.webp",
   // About page: a larger portrait (4:5). Empty = uses artistPhoto.
   // Страница About: большое фото (4:5). Пусто = берётся artistPhoto.
-  artistPortrait: "/assets/valentyna.webp",
+  artistPortrait: "/assets/valentyna-studio.webp",
   homeKicker: "Wildflower artist",
   homeTagline: "Nature in every brushstroke",
 
