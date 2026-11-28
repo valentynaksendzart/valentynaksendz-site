@@ -57,6 +57,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 header.site{position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;background:var(--wall);border-bottom:1px solid var(--rule)}
 header.site .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px;flex-wrap:wrap}
 .brand{font-family:var(--font-display);font-weight:600;color:var(--gold);font-size:1.7rem;text-decoration:none;letter-spacing:.01em}
+.brand{transition:opacity .35s ease,visibility .35s}
+header.site.no-brand .brand{opacity:0;visibility:hidden}
 .brand small{display:block;font-family:var(--font-body);font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
 nav.main{display:flex;gap:18px;flex-wrap:wrap}
 nav.main a{text-decoration:none;font-size:1.05rem;color:var(--muted);padding-block:4px;border-bottom:1px solid transparent}
@@ -317,14 +319,14 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
 .cine-intro .artist-name{display:flex;flex-direction:column;align-items:center}
 .cine-intro .has-photo .artist-name{align-items:flex-start;text-align:left}
 .cine-intro .kicker{font-family:var(--font-body);font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:var(--hall-muted)}
-.cine-intro .artist-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none}
+.cine-intro .artist-photo{width:128px;height:128px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none}
 @media (max-width:760px){
   .draftbar{display:none}
   .cine-intro{padding-block:8px 6px}
   .cine-intro h1{font-size:2rem;line-height:1.1}
   .cine-intro .kicker{font-size:.68rem}
   .cine-intro .artist{gap:12px}
-  .cine-intro .artist-photo{width:64px;height:64px}
+  .cine-intro .artist-photo{width:104px;height:104px}
   .cine-intro .tagline{font-size:.98rem;margin-top:0}
   .cine-intro .ctas{margin-top:8px;gap:8px}
   .cine-intro .btn{padding:7px 14px;font-size:.95rem}
@@ -992,7 +994,7 @@ function vAbout(){
 function introHTML(){
   return `<div class="cine-intro wrap">
       <div class="artist${SITE.artistPhoto?" has-photo":""}">
-        ${SITE.artistPhoto?`<img class="artist-photo" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" width="96" height="96" decoding="async" onerror="this.remove()">`:""}
+        ${SITE.artistPhoto?`<img class="artist-photo" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" width="128" height="128" decoding="async" onerror="this.remove()">`:""}
         <div class="artist-name">${SITE.homeKicker?`<span class="kicker">${esc(SITE.homeKicker)}</span>`:""}<h1>${esc(SITE.artistName)}</h1></div>
       </div>
       ${SITE.homeTagline?`<div class="tagline">${esc(SITE.homeTagline)}</div>`:""}
@@ -1067,7 +1069,7 @@ function buildCarousel(){
   const el=$("#cine"); el.hidden=false; el.className="cw";
   const hdr=document.querySelector("header.site").offsetHeight;
   el.style.setProperty("--hdr",hdr+"px");
-  const VH=stableVH(), vw=innerWidth, H=Math.max(480,VH-hdr), INTRO=SITE.artistPhoto?150:128, still=REDUCED;
+  const VH=stableVH(), vw=innerWidth, H=Math.max(480,VH-hdr), INTRO=SITE.artistPhoto?190:128, still=REDUCED;
   const slide=(w,i)=>{
     const cueOn=i===0&&!still&&H>=760, CUE=cueOn?56:0; // the "Scroll" hint goes under the title and price, never over them
     const availW=Math.min(vw*.76,420), availH=H-(i===0?INTRO:0)-150-CUE;
@@ -1377,9 +1379,20 @@ function route(){
   v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v);
   if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact"].includes(h)) buildHall();
   document.querySelectorAll("nav.main a").forEach(a=>{if(a.dataset.nav===nav)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
-  setMeta(w,h);
+  setMeta(w,h); brandOnHome(h);
   // back to the home carousel after opening a painting from the finished wall: go to the wall again, even if the page height changed meanwhile
   window.scrollTo(0,restore&&h==="home"&&CW_END&&$("#cine").classList.contains("cw")?document.documentElement.scrollHeight:restore);
+}
+/* Home page: the big name with her photo is already at the top, so the small name in the header
+   stays hidden until the big one has scrolled up under the header. Other pages: always shown. */
+function brandOnHome(h){
+  const hdr=document.querySelector("header.site"), big=document.querySelector(".cine-intro h1");
+  if(h!=="home"||!big){hdr.classList.remove("no-brand");return}
+  let raf=0;
+  const check=()=>{raf=0;hdr.classList.toggle("no-brand",big.getBoundingClientRect().bottom>hdr.getBoundingClientRect().bottom)};
+  const on=()=>{if(!raf)raf=requestAnimationFrame(check)};
+  check(); addEventListener("scroll",on,{passive:true}); addEventListener("resize",on);
+  onCleanup(()=>{removeEventListener("scroll",on);removeEventListener("resize",on);hdr.classList.remove("no-brand")});
 }
 /* Page title + description per view (search engines and browser tabs). */
 const META_DESC = document.querySelector('meta[name="description"]').content;
