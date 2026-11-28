@@ -977,27 +977,29 @@ const onCleanup = f => cleanups.push(f);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const DPR = () => Math.min(window.devicePixelRatio||1, 1.5); // cap pixel density: keeps old phones fast
 function paintedCanvas(w,W,H,only){const c=document.createElement("canvas");c.width=Math.max(2,Math.round(W*DPR()));c.height=Math.max(2,Math.round(H*DPR()));paintWork(c.getContext("2d"),c.width,c.height,w,only);return c}
-// woven canvas texture laid over a painting (3D view and "On a wall"): soft horizontal ribs of cotton duck with the warp
-// threads breaking them, as in a close-up photo of the canvas. One small tile per rib size, made once and repeated,
-// so it costs almost nothing on old phones. P = rib period in device pixels.
+// fine woven-canvas grain laid over a painting (3D view and "On a wall"). On a real canvas the threads are a fraction of a
+// millimetre, so on screen this is a faint, close-grained weave, not visible stripes. One small tile per thread size,
+// made once and repeated, so it costs almost nothing on old phones. T = thread width in device pixels (at least 2).
 const WEAVE={};
-function weaveTile(P){
-  if(WEAVE[P]) return WEAVE[P];
-  const R=16, N=P*R, c=document.createElement("canvas"); c.width=c.height=N;
-  const g=c.getContext("2d"), im=g.createImageData(N,N), d=im.data, rnd=mulberry(17), ph=[], amp=[], TAU=Math.PI*2;
-  for(let k=0;k<R;k++){ph.push(rnd()*TAU);amp.push(.8+rnd()*.4)} // threads are a little uneven, like real cotton
-  const ht=(x,y)=>{x=(x+N)%N;y=(y+N)%N;const j=Math.floor(y/P)%R, w=.18*Math.sin(TAU*x/(N/4)+ph[j]);
-    return (.5-.5*Math.cos(TAU*y/P))*(.7+.3*Math.cos(TAU*x/P+Math.PI*j))*amp[j]+.15*Math.sin(TAU*y/P+w*6)};
+function weaveTile(T){
+  if(WEAVE[T]) return WEAVE[T];
+  const R=32, N=T*R, c=document.createElement("canvas"); c.width=c.height=N;
+  const g=c.getContext("2d"), im=g.createImageData(N,N), d=im.data, rnd=mulberry(17+T), jr=[], jc=[];
+  for(let k=0;k<R;k++){jr.push(rnd()-.5);jc.push(rnd()-.5)} // threads are slightly uneven, like real cotton
   for(let y=0;y<N;y++) for(let x=0;x<N;x++){
-    const X=x+.5,Y=y+.5, s=(ht(X-.2,Y-.5)-ht(X+.2,Y+.5))*1.2+(ht(X,Y)-.45)*.35, o=(y*N+x)*4; // lit from above
-    if(s>0){d[o]=d[o+1]=255;d[o+2]=248;d[o+3]=Math.min(255,s*46)} else {d[o]=d[o+1]=d[o+2]=0;d[o+3]=Math.min(255,-s*58)}
+    const i=Math.floor(x/T)%R, j=Math.floor(y/T)%R, u=(x%T+.5)/T, v=(y%T+.5)/T, over=(i+j)%2===0;
+    // the thread on top is round (lit from above), the one underneath is in shadow; threads vary a little
+    let s=over?(.5-v)*.9+jr[j]*.25+.15:-.35+jc[i]*.25+(.5-u)*.2;
+    s+=(rnd()-.5)*.25; // slub / fibre noise
+    const o=(y*N+x)*4;
+    if(s>0){d[o]=d[o+1]=255;d[o+2]=248;d[o+3]=Math.min(255,s*70)} else {d[o]=d[o+1]=d[o+2]=0;d[o+3]=Math.min(255,-s*80)}
   }
   g.putImageData(im,0,0);
-  return WEAVE[P]=c;
+  return WEAVE[T]=c;
 }
-function addWeave(c,cssRib,strength=1){
-  const P=Math.max(2,Math.round(cssRib*DPR())), g=c.getContext("2d");
-  try{ g.save(); g.globalAlpha=strength; g.fillStyle=g.createPattern(weaveTile(P),"repeat"); g.fillRect(0,0,c.width,c.height); g.restore() }catch(e){}
+function addWeave(c,cssThread,strength=1){
+  const T=Math.max(2,Math.round(cssThread*DPR())), g=c.getContext("2d");
+  try{ g.save(); g.globalAlpha=strength; g.fillStyle=g.createPattern(weaveTile(T),"repeat"); g.fillRect(0,0,c.width,c.height); g.restore() }catch(e){}
   return c;
 }
 // run a rAF loop only while `step` returns true; returns a kick() to restart it
@@ -1192,7 +1194,7 @@ function viewer3D(host,w){
   const mk=(cls,wd,ht,tf,nv,child)=>{const f=document.createElement("div");f.className="face "+cls;f.style.cssText=`width:${wd}px;height:${ht}px;transform:${tf}`;if(child)f.appendChild(child);const sh=document.createElement("i");sh.className="shade";f.appendChild(sh);obj.appendChild(f);faces.push({sh,n:nv});return f};
   for(let i=0;i<n;i++){
     const ox=i*(PW+G), T=t=>(ox?`translateX(${ox.toFixed(1)}px) `:"")+t;
-    const front=addWeave(paintedCanvas(w,PW,H,n>1?i:undefined),3), fw=front.width, fh=front.height;
+    const front=addWeave(paintedCanvas(w,PW,H,n>1?i:undefined),.9,.55), fw=front.width, fh=front.height;
     const slice=(sx,sy,sw,sh,cw,ch)=>{const c=document.createElement("canvas");c.width=Math.max(2,Math.round(cw*DPR()));c.height=Math.max(2,Math.round(ch*DPR()));c.getContext("2d").drawImage(front,sx,sy,sw,sh,0,0,c.width,c.height);return c};
     const fFront=mk("front",PW,H,T(`translateZ(${D/2}px)`),[0,0,1],front);
     const sheen=document.createElement("i");sheen.className="sheen";fFront.appendChild(sheen);sheens.push(sheen);
@@ -1261,7 +1263,7 @@ function roomView(host,w){
       <span class="scale-note">True scale · ${F.label} · ${n>1?`${PANEL_NAME[n].toLowerCase()} ${n} × ${w.pw} × ${w.h} cm, ${w.w} cm wide in all`:`painting ${w.w} × ${w.h} cm`}${w.noSize?" (approximate)":""}${fr.bg?" · "+fr.name.toLowerCase():""}</span>`;
     host.classList.toggle("evening",st.evening);
     pics=[...host.querySelectorAll(".pic")]; furn=host.querySelector(".furn");
-    host.querySelectorAll(".inner").forEach((el,i)=>el.appendChild(addWeave(paintedCanvas(w,cw,ph,n>1?i:undefined),1.4,.6)));
+    host.querySelectorAll(".inner").forEach((el,i)=>el.appendChild(addWeave(paintedCanvas(w,cw,ph,n>1?i:undefined),.7,.35)));
   };
   render();
   roomRerender = render;
