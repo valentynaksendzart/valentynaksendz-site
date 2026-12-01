@@ -55,6 +55,8 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 80px;displ
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:16px}
 .panel h3{margin:0;font-size:20px}
 label{display:flex;flex-direction:column;gap:6px}
+label.check{flex-direction:row;align-items:center;gap:12px;min-height:54px;font-weight:600;cursor:pointer}
+label.check input{width:26px;height:26px;margin:0;accent-color:var(--acc)}
 .hint{font-size:15px;color:var(--muted)}
 input[type=text],input[type=url],input[type=number],select,textarea{width:100%;min-height:54px;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:#fff;font-size:19px}
 textarea{min-height:130px;resize:vertical}
@@ -252,6 +254,8 @@ async function edit(id) {
             <label>Цена, £<input type="number" inputmode="numeric" min="0" data-k="price" value="${cur.price ?? ""}"></label>
             <label>Год<input type="number" inputmode="numeric" min="1950" max="2100" data-k="year" value="${cur.year ?? ""}"></label>
           </div>
+          <label class="check"><input type="checkbox" id="freeShip" ${Number(cur.free_shipping) === 1 ? "checked" : ""}> Доставка бесплатная</label>
+          <div class="hint" style="margin-top:-8px">Если отмечено, при оплате на сайте доставка этой картины будет £0 в любую страну.</div>
         </section>
       </div>
       <div style="display:flex;flex-direction:column;gap:20px">
@@ -280,6 +284,7 @@ async function edit(id) {
     if (el.dataset.k === "title") $app.querySelector("#h").textContent = el.value || "Новая картина";
     queueSave();
   }));
+  $app.querySelector("#freeShip").onchange = e => { cur.free_shipping = e.target.checked ? 1 : 0; queueSave(); };
   $app.querySelectorAll("[data-panels]").forEach(b => b.onclick = () => {
     cur.panels = Number(b.dataset.panels);
     $app.querySelectorAll("[data-panels]").forEach(x => x.setAttribute("aria-pressed", x === b));

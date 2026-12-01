@@ -11,7 +11,7 @@
 import { json, err } from '../../lib/util.js';
 import { ensureSchema } from '../../lib/schema.js';
 import { SITE_TITLE } from '../../lib/site.js';
-import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, fee, holdUntil, reserveOrder, zoneOfCountry, ensureWalletDomain, stripe, configured, testMode } from '../../lib/shop.js';
+import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, shippingName, fee, holdUntil, reserveOrder, zoneOfCountry, ensureWalletDomain, stripe, configured, testMode } from '../../lib/shop.js';
 
 const HOLD_MIN = 15; // the wallet sheet is quick; a stuck attempt frees the painting after 15 minutes
 
@@ -31,7 +31,7 @@ export const onRequestGet = async ({ request, env, waitUntil }) => {
   const ship = {}, countries = {};
   for (const z of Object.keys(ZONES)) {
     if (!SHIPPING[z]) continue;
-    ship[z] = { amount: shippingFor(item, z, 1), name: `Insured, tracked delivery to ${ZONES[z].name}` };
+    ship[z] = { amount: shippingFor(item, z, 1), name: shippingName(item, z) };
     for (const c of ZONES[z].countries) countries[c] = z;
   }
   return json({
@@ -84,7 +84,8 @@ export const onRequestPost = async ({ request, env }) => {
       application_fee_amount: appFee, // 3% of the product price only
       description: `${SITE_TITLE}: ${item.name} (${item.sku}), delivery to ${ZONES[zone].name}`,
       receipt_email: email,
-      shipping: { name: name || 'Buyer', phone, address },
+      // No `shipping` here: the wallet sends the delivery address itself when the buyer confirms, and Stripe refuses
+      // a publishable-key confirm that tries to change shipping set by the secret key. The address is saved in the order row.
       metadata: meta,
     }, { account: env.STRIPE_CONNECT_ACCOUNT_ID, idem: `express-${r.orderId}` });
     await env.DB.prepare("UPDATE orders SET payment_intent = ?, updated_at = datetime('now') WHERE id = ?").bind(pi.id, r.orderId).run();
