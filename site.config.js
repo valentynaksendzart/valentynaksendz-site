@@ -35,7 +35,7 @@ window.SITE_CONFIG = {
   // "Write to me on Messenger" button: under every painting, on the Cards page and the Contact page.
   // Her Messenger link, e.g. "https://m.me/valentyna.ksendz". Empty = no button (the note links to Contact instead).
   // Кнопка «Написать в Messenger». Ссылка вида https://m.me/имя_профиля. Пусто = кнопки нет.
-  messengerUrl: "",   // TBC from Valentyna
+  messengerUrl: "https://m.me/100008731337937",
   messengerLabel: "Write to me on Messenger",
   // true = the message box opens with "Hello Valentyna! I'm looking at "<painting>" on your website." ready to send
   // (works where Messenger supports it; elsewhere the chat just opens empty). false = always empty.
