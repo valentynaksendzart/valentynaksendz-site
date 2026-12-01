@@ -1026,6 +1026,9 @@ async function expressStart(box){
   });
   el.on("confirm",async e=>{
     const fail=msg=>{try{e.paymentFailed({reason:"fail"})}catch(x){} if(note)note.textContent=msg; else toast(msg)};
+    try{ await expressConfirm(e,fail) }catch(x){ console.log("wallet confirm",x); fail((x&&x.message)||"The payment did not go through. Please try again.") }
+  });
+  async function expressConfirm(e,fail){
     const {error:se}=await elements.submit(); if(se) return fail(se.message||"Please check your details and try again.");
     const sa=e.shippingAddress||{}, bd=e.billingDetails||{}, addr=sa.address||{};
     let d;
@@ -1039,7 +1042,7 @@ async function expressStart(box){
     const {error}=await stripe.confirmPayment({elements,clientSecret:d.clientSecret,confirmParams:{return_url:thanks},redirect:"if_required"});
     if(error) return fail(error.message||"The payment did not go through. Please try again.");
     location.href=thanks;
-  });
+  }
   el.mount(box);
 }
 function vThanks(){
