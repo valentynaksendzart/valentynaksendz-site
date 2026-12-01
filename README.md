@@ -59,3 +59,21 @@ painted edges and a plain linen back, hung flat on a wall. Code: `ar.js` (no lib
 - Android: Scene Viewer opens `GET /ar/<painting>.glb`, made on the fly by `functions/ar/[file].js` from a JPEG copy of the
   main photo (`ar` copy). The admin panel makes that copy on upload, and once for older paintings when they are opened in the admin.
 - Add `?ar=ios` or `?ar=android` to the address to see the button on a computer.
+
+### Online payments (Stripe Connect)
+
+`POST /api/checkout` (`functions/api/checkout.js`) makes a pending order in D1 (`orders`, migration 0007) and a Stripe
+Checkout Session as a **direct charge on the artist's connected account** (`Stripe-Account` header), with
+`application_fee_amount` = 3% of the product price only (never delivery). Worldwide delivery address and phone are
+collected by Stripe; delivery price per zone comes from `SHIPPING` in `lib/shop.js` (**placeholder numbers, TBC**).
+One original = one buyer: while someone is on the payment page the painting is held 31 minutes.
+`POST /api/stripe/webhook` (`functions/api/stripe/webhook.js`) marks the order paid and the painting sold (same fields as the
+admin button «Отметить как продано»), counts cards / card sets as sold, and on `charge.refunded` refunds the platform's 3%
+(`refund application fee`, pro rata). Paid orders appear in the admin home («Заказы с сайта»).
+
+Cloudflare Pages secrets (never in the repo): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_ACCOUNT_ID`.
+Without them the Buy button shows "payment is being set up". While the key is `sk_test_...`, paying works only when the
+site is opened with `?checkout=test`, so nobody can "buy" a real painting with a test card.
+Stripe webhook: Developers > Webhooks > add endpoint `https://<domain>/api/stripe/webhook`, **Listen to: events on Connected accounts**,
+events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+`checkout.session.expired`, `charge.refunded`.
