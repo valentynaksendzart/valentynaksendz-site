@@ -69,7 +69,8 @@ export const onRequestPost = async ({ request, env }) => {
   } catch (e) {
     await env.DB.prepare("UPDATE orders SET status = 'failed', updated_at = datetime('now') WHERE id = ?").bind(orderId).run();
     console.log('checkout failed', e.status, e.message);
-    return err(502, 'The payment page could not be opened. Please try again in a minute, or write to me.');
+    // In Stripe test mode show what Stripe said, so the person testing can see the reason; buyers never see this.
+    return err(502, 'The payment page could not be opened. Please try again in a minute, or write to me.' + (testMode(env) ? ` [test mode: ${e.message}]` : ''));
   }
 };
 
