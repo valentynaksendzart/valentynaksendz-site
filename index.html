@@ -214,6 +214,11 @@ table.zones th{font-family:var(--font-body);font-size:.78rem;letter-spacing:.1em
 .portrait{aspect-ratio:4/5;max-width:100%;background:repeating-linear-gradient(135deg,var(--rule) 0 1px,transparent 1px 14px),var(--paper);border:1px dashed var(--gold-deep);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--muted);text-align:center;padding:24px}
 
 .portrait-img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:4px}
+/* "Write to me": a calm personal note + Messenger button under the price */
+.talk{margin-top:18px;padding:16px 18px;border-left:2px solid var(--gold);background:var(--paper)}
+.talk p{margin:0;font-size:1.02rem;color:var(--ink);line-height:1.5}
+.talk .btn{margin-top:12px}
+.msgr-ico{flex:none}
 .contact{max-width:640px;padding-block:40px}
 .contact h1{font-size:clamp(2rem,4vw,3rem);margin-top:6px}
 .contact .lede{margin-top:14px;color:var(--muted);font-size:1.1rem}
@@ -568,6 +573,27 @@ const COUNTRIES = SITE.countries;
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* Messenger: link from site.config.js (messengerUrl). Empty = no Messenger button, the note points to the Contact page instead.
+   about = painting title: added as a ready-typed first message (Messenger ignores it where it is not supported). */
+const MESSENGER = /^https:\/\/(m\.me|www\.messenger\.com|messenger\.com)\//.test(SITE.messengerUrl||"") ? SITE.messengerUrl : "";
+const MSGR_ICO = `<svg class="msgr-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.5 2 2 6.1 2 11.3c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.3 1.9.4 2.9.4 5.5 0 10-4.1 10-9.2S17.5 2 12 2zm1 12.4-2.6-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.4 5.8z"/></svg>`;
+const msgrHref = about => MESSENGER + (about&&SITE.messengerPrefill!==false ? (MESSENGER.includes("?")?"&":"?")+"text="+encodeURIComponent(`Hello Valentyna! I'm looking at "${about}" on your website.`) : "");
+const msgrBtn = (about,cls) => MESSENGER ? `<a class="btn ${cls||"ghost"}" data-msgr href="${esc(msgrHref(about))}" target="_blank" rel="noopener">${MSGR_ICO}${esc(SITE.messengerLabel||"Write to me on Messenger")}</a>` : "";
+// On phones, try the Messenger app straight away instead of the m.me web page (needs a numeric profile id in the link).
+// If the app does not open, the normal m.me page opens as before (Android does this by itself, iPhone after ~2 s).
+document.addEventListener("click",e=>{
+  const a=e.target.closest&&e.target.closest("a[data-msgr]"); if(!a) return;
+  const id=(MESSENGER.match(/m\.me\/(\d+)/)||[])[1], ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua), and=/Android/.test(ua);
+  if(!id||!(ios||and)) return;
+  e.preventDefault();
+  let left=false; const gone=()=>{left=true};
+  document.addEventListener("visibilitychange",gone,{once:true}); addEventListener("pagehide",gone,{once:true});
+  if(and){ location.href="intent://user/"+id+"/#Intent;scheme=fb-messenger;package=com.facebook.orca;S.browser_fallback_url="+encodeURIComponent(a.href)+";end"; return }
+  location.href="fb-messenger://user-thread/"+id;
+  setTimeout(()=>{ if(!left&&!document.hidden) location.href=a.href },2000);
+});
+// the note under a price: warm line + Messenger button (or a link to Contact while there is no Messenger link)
+const talkHTML = (text,about) => `<div class="talk"><p>${esc(text)}${MESSENGER?"":` <a href="#contact" style="color:var(--gold)">Write to me</a>`}</p>${msgrBtn(about,"ghost wide")}</div>`;
 const inch = cm => (cm/2.54).toFixed(1).replace(/\.0$/,"");
 const sizeText = w => w.noSize?"Size on request":isMulti(w)?`${PANEL_NAME[w.panels]}: ${NUM_WORD[w.panels]} canvases, each ${w.pw} × ${w.h} cm (${inch(w.pw)} × ${inch(w.h)} in)`:`${w.w} × ${w.h} cm (${inch(w.w)} × ${inch(w.h)} in)`;
 // short size for cards and labels: "Diptych · 2 × 60 × 60 cm"
@@ -834,6 +860,7 @@ function vPiece(w){
           <p class="frame-note" id="frameNote"></p>
           ${CAN3D?`<button type="button" class="linkbtn" id="seeFrame">See it framed on a wall</button>`:""}
         </details>`:""}`}
+      ${talkHTML(w.status==="sold"?(SITE.talkSold||"Love this painting? I can paint something similar for you. Just write to me, I answer every message myself."):(SITE.talkText||"My prices are flexible. If you have a question or would like to talk about the price, just write to me. I answer every message myself."),w.title)}
 
       <details class="terms"><summary>Delivery &amp; returns</summary>
         <h3>Delivery: worldwide, with insurance</h3>
@@ -928,7 +955,8 @@ function bindCardBuy(root){
 function vCards(){
   const list=WORKS.filter(hasCard);
   return `<div class="page-head"><span class="label">Greeting cards</span><h1 style="margin-top:8px">Cards from my paintings</h1>
-    <p>Printed from my original paintings, to send to someone you love or to keep. <span class="guess">card details TBC</span></p></div>
+    <p>Printed from my original paintings, to send to someone you love or to keep. <span class="guess">card details TBC</span></p>
+    ${MESSENGER?`<p style="margin-top:14px">Would you like a set, or several cards for a special day? Write to me and we will put it together.</p><p style="margin-top:12px">${msgrBtn("")}</p>`:""}</div>
   ${list.length?`<div class="grid" style="margin-top:32px">${list.map(w=>w.cards.map(c=>`<div class="work card-item"><a href="#${w.id}">${frame(w.id)}</a>
     <div class="meta"><h3><a href="#${w.id}">${esc(w.title)}</a></h3><span class="price">${c.left>0?moneySmall(c.price):"Sold out"}</span></div>
     <span class="spec">${esc(c.format||"Greeting card")}</span>${c.left>0?cardBuy(c):""}<p class="buy-note" data-cardnote></p></div>`).join("")).join("")}</div>`
@@ -1006,6 +1034,7 @@ const CONTACT = SITE.contact||{};
 function contactRows(){
   const c=CONTACT, rows=[], link=u=>/^https?:\/\//.test(u||"");
   const nice=u=>u.replace(/^https?:\/\/(www\.)?/,"").replace(/\/$/,"");
+  if(MESSENGER) rows.push(["Messenger",`<a data-msgr href="${esc(MESSENGER)}" target="_blank" rel="noopener">Message me</a>`]);
   if(c.email) rows.push(["Email",`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`]);
   if(c.phone) rows.push(["Phone",`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,""))}">${esc(c.phone)}</a>`]);
   if(c.address) rows.push(["Address",esc(c.address).replace(/\n/g,"<br>")]);
@@ -1020,6 +1049,7 @@ function vContact(){
     <span class="label">Contact</span>
     <h1>Get in touch</h1>
     ${CONTACT.intro?`<p class="lede">${esc(CONTACT.intro)}</p>`:""}
+    ${MESSENGER?`<p style="margin-top:22px">${msgrBtn("","")}</p><p class="lede" style="font-size:1rem">The quickest way to reach me. I read every message and answer myself.</p>`:""}
     ${rows.length?`<dl class="contact-list">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`:`<p class="lede">Contact details are coming soon.</p>`}
   </div>`;
 }
