@@ -32,6 +32,18 @@ window.SITE_CONFIG = {
     facebook: "https://www.facebook.com/share/1E2qqcZawB/?mibextid=wwXIfr",
     etsy: "https://www.etsy.com/shop/ArtStudioValentyna"
   },
+  // "Write to me on Messenger" button: under every painting, on the Cards page and the Contact page.
+  // Her Messenger link, e.g. "https://m.me/valentyna.ksendz". Empty = no button (the note links to Contact instead).
+  // Кнопка «Написать в Messenger». Ссылка вида https://m.me/имя_профиля. Пусто = кнопки нет.
+  messengerUrl: "",   // TBC from Valentyna
+  messengerLabel: "Write to me on Messenger",
+  // true = the message box opens with "Hello Valentyna! I'm looking at "<painting>" on your website." ready to send
+  // (works where Messenger supports it; elsewhere the chat just opens empty). false = always empty.
+  messengerPrefill: true,
+  // The warm line under the price (painting for sale / sold painting). Тёплая строка под ценой.
+  talkText: "My prices are flexible. If you have a question or would like to talk about the price, just write to me. I answer every message myself.",
+  talkSold: "Love this painting? I can paint something similar for you. Just write to me, I answer every message myself.",
+
   // SKU prefix for products (must match SKU_PREFIX in lib/site.js)
   skuPrefix: "VK",
 
