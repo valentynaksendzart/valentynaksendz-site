@@ -4,7 +4,7 @@
 import { json, err } from '../../lib/util.js';
 import { ensureSchema } from '../../lib/schema.js';
 import { SITE_TITLE } from '../../lib/site.js';
-import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, fee, holdUntil, reserveOrder, stripe, configured, testMode } from '../../lib/shop.js';
+import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, shippingName, fee, holdUntil, reserveOrder, stripe, configured, testMode } from '../../lib/shop.js';
 
 export const onRequestPost = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
@@ -48,7 +48,7 @@ export const onRequestPost = async ({ request, env }) => {
       shipping_options: [{
         shipping_rate_data: {
           type: 'fixed_amount',
-          display_name: item.kind === 'painting' ? `Insured, tracked delivery to ${ZONES[zone].name}` : `Tracked delivery to ${ZONES[zone].name}`,
+          display_name: shippingName(item, zone),
           fixed_amount: { amount: shipping, currency: CURRENCY },
         },
       }],

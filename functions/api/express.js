@@ -11,7 +11,7 @@
 import { json, err } from '../../lib/util.js';
 import { ensureSchema } from '../../lib/schema.js';
 import { SITE_TITLE } from '../../lib/site.js';
-import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, fee, holdUntil, reserveOrder, zoneOfCountry, ensureWalletDomain, stripe, configured, testMode } from '../../lib/shop.js';
+import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, shippingName, fee, holdUntil, reserveOrder, zoneOfCountry, ensureWalletDomain, stripe, configured, testMode } from '../../lib/shop.js';
 
 const HOLD_MIN = 15; // the wallet sheet is quick; a stuck attempt frees the painting after 15 minutes
 
@@ -31,7 +31,7 @@ export const onRequestGet = async ({ request, env, waitUntil }) => {
   const ship = {}, countries = {};
   for (const z of Object.keys(ZONES)) {
     if (!SHIPPING[z]) continue;
-    ship[z] = { amount: shippingFor(item, z, 1), name: `Insured, tracked delivery to ${ZONES[z].name}` };
+    ship[z] = { amount: shippingFor(item, z, 1), name: shippingName(item, z) };
     for (const c of ZONES[z].countries) countries[c] = z;
   }
   return json({
