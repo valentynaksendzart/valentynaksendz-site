@@ -158,6 +158,9 @@ section{padding-block:48px}
 .buy-box label{display:flex;flex-direction:column;gap:6px;font-size:1rem;color:var(--ink)}
 .buy-box select{font:inherit;font-size:1.05rem;padding:10px;border:1px solid var(--rule);background:var(--wall);color:var(--ink);border-radius:2px;max-width:100%}
 .buy-box small{color:var(--muted);font-size:.92rem;line-height:1.45}
+/* Apple Pay / Google Pay: appears only on devices that have one */
+.xpay{margin-top:12px;width:100%}
+.xpay-or{font-size:.95rem;color:var(--muted);text-align:center;margin-bottom:8px}
 
 .terms{margin-top:22px;background:var(--paper);border:1px solid var(--rule);padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 .terms h3{font-family:var(--font-body);font-weight:700;color:var(--ink);font-size:1.05rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -832,7 +835,8 @@ function vPiece(w){
       <div class="price-row"><span class="price-big">${w.status==="sold"?"Sold":money(w.price)}</span>${w.status==="sold"?"":curPick()}<span class="label">${isMulti(w)?`Original ${PANEL_NAME[w.panels].toLowerCase()} · ${NUM_WORD[w.panels]} canvases sold together`:"Original · one of a kind"}</span></div>${w.status==="sold"?"":curNote()}
       ${w.status==="sold"
         ? `<p class="buy-note">This original has found its home. Limited prints are still available below.</p>`
-        : `<button class="btn wide" type="button" id="buyOrig" style="margin-top:14px">Buy the original</button><p class="buy-note" id="buyNote"></p>
+        : `<button class="btn wide" type="button" id="buyOrig" style="margin-top:14px">Buy the original</button>
+        <div class="xpay" id="xpay"><div class="xpay-or" id="xpayOr" hidden>or pay in two taps</div><div id="xpayBtn"></div></div><p class="buy-note" id="buyNote"></p>
         ${FRAMES_ENABLED?`<details class="frames"><summary>Framing options</summary>
           <p class="frame-note">Choose a frame, or keep it as it is. <span class="guess">frames &amp; prices TBC</span></p>
           ${FRAMES.map((f,i)=>`<label class="frame-opt"><input type="radio" name="frame" id="frame-${f.id}" value="${f.id}" ${i===0?"checked":""}><span class="sw" style="background:${f.sw}" aria-hidden="true"></span><span><b>${f.name}</b><small>${f.desc}</small></span><span class="fp">${f.price}</span></label>`).join("")}
@@ -915,6 +919,7 @@ function bindPiece(w){
   if(hasPrints(w)) renderEd();
   const soon="Online checkout for prints is coming soon. Please write to me if you would like one.";
   $("#buyOrig")&&$("#buyOrig").addEventListener("click",()=>buyStep($("#buyOrig"),$("#buyNote"),w.sku,1));
+  bindExpress(w);
   currentFrame="none"; roomRerender=null;
   const frameNote=()=>{const n=$("#frameNote");if(!n)return;const f=FRAMES.find(x=>x.id===currentFrame);
     n.textContent = currentFrame==="none" ? "The edges are painted, so the canvas looks finished without a frame."
@@ -976,6 +981,67 @@ function buyStep(btn,note,sku,maxQty){
     if(note)note.textContent=msg; else toast(msg);
   });
 }
+/* ---------- Apple Pay / Google Pay (Stripe Express Checkout Element) ----------
+   A "Buy with Apple Pay" / "Buy with Google Pay" button under "Buy the original". The wallet sheet asks for the
+   delivery address, the delivery price for that country is added, and the buyer pays with Face ID / Touch ID
+   without leaving the page. Same order, 3% fee and webhook as the normal Buy button (functions/api/express.js).
+   To stay light on old phones, Stripe.js is loaded only on a device that has a wallet at all, and only when the
+   Buy button comes near the screen. No wallet (or old browser) = nothing extra is loaded and no button shows. */
+const HAS_WALLET=!!(window.ApplePaySession||window.PaymentRequest);
+let stripeJs=null, xpEl=null;
+const loadStripeJs=()=>stripeJs||(stripeJs=new Promise((ok,no)=>{if(window.Stripe)return ok();const s=document.createElement("script");s.src="https://js.stripe.com/v3/";s.onload=ok;s.onerror=()=>{stripeJs=null;no()};document.head.appendChild(s)}));
+function bindExpress(w){
+  if(xpEl){try{xpEl.destroy()}catch(e){}xpEl=null}
+  const btn=$("#buyOrig"), box=$("#xpayBtn");
+  if(!btn||!box||!w.sku||!HAS_WALLET||SITE.walletButton===false) return;
+  const start=()=>expressStart(box);
+  const go=()=>{ if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();start()}},{rootMargin:"300px"});io.observe(btn)} else start() };
+  box.dataset.sku=w.sku; go();
+}
+async function expressStart(box){
+  const sku=box.dataset.sku, note=$("#buyNote");
+  let cfg;
+  try{const r=await fetch("/api/express?sku="+encodeURIComponent(sku)+(CK_TEST?"&test=1":""));if(!r.ok)return;cfg=await r.json();await loadStripeJs()}catch(e){return}
+  if(!box.isConnected||!window.Stripe) return;
+  const okZones=new Set(COUNTRIES.filter(c=>c.ok).map(c=>c.v));
+  const allowed=Object.keys(cfg.countries).filter(c=>okZones.has(cfg.countries[c])&&cfg.ship[cfg.countries[c]]);
+  if(!allowed.length) return;
+  const ctry=$("#ctry"), g=ctry&&okZones.has(ctry.value)&&ctry.value!=="uk"?ctry.value:guessZone();
+  let zone=cfg.ship[g]&&okZones.has(g)?g:cfg.countries[allowed[0]];
+  const rate=()=>({id:zone,displayName:cfg.ship[zone].name,amount:cfg.ship[zone].amount});
+  const items=()=>[{name:cfg.name,amount:cfg.amount}];
+  const total=()=>cfg.amount+cfg.ship[zone].amount;
+  const stripe=Stripe(cfg.pk,{stripeAccount:cfg.account}); // direct charge: the money goes to Valentyna's own Stripe
+  const elements=stripe.elements({mode:"payment",amount:total(),currency:cfg.currency});
+  const el=xpEl=elements.create("expressCheckout",{
+    buttonType:{applePay:"buy",googlePay:"buy"}, buttonTheme:{applePay:"white",googlePay:"white"}, buttonHeight:52,
+    paymentMethods:{applePay:"auto",googlePay:"auto",link:"never",paypal:"never",amazonPay:"never",klarna:"never"}});
+  el.on("ready",({availablePaymentMethods:m})=>{const on=!!(m&&(m.applePay||m.googlePay));const or=$("#xpayOr");if(or&&box.isConnected)or.hidden=!on});
+  el.on("click",e=>{if(note)note.textContent="";e.resolve({emailRequired:true,phoneNumberRequired:true,shippingAddressRequired:true,allowedShippingCountries:allowed,shippingRates:[rate()],lineItems:items()})});
+  el.on("shippingaddresschange",e=>{
+    const z=cfg.countries[String(e.address&&e.address.country||"").toUpperCase()];
+    if(!z||!okZones.has(z)||!cfg.ship[z]) return e.reject();
+    zone=z; elements.update({amount:total()});
+    e.resolve({shippingRates:[rate()],lineItems:items()});
+  });
+  el.on("confirm",async e=>{
+    const fail=msg=>{try{e.paymentFailed({reason:"fail"})}catch(x){} if(note)note.textContent=msg; else toast(msg)};
+    const {error:se}=await elements.submit(); if(se) return fail(se.message||"Please check your details and try again.");
+    const sa=e.shippingAddress||{}, bd=e.billingDetails||{}, addr=sa.address||{};
+    let d;
+    try{
+      const r=await fetch("/api/express",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sku,country:addr.country,amount:total(),test:CK_TEST,hold:holdOf(sku),email:bd.email,name:sa.name||bd.name,phone:bd.phone,address:addr})});
+      d=await r.json().catch(()=>({}));
+      if(!r.ok) return fail(r.status===503?SOON_BUY:(d.error||"Something went wrong. Please try again."));
+    }catch(x){return fail("No connection. Please check your internet and try again.")}
+    try{localStorage.setItem("hold:"+sku,d.hold)}catch(x){}
+    const thanks=location.origin+"/?pi="+d.pi+"#thanks";
+    const {error}=await stripe.confirmPayment({elements,clientSecret:d.clientSecret,confirmParams:{return_url:thanks},redirect:"if_required"});
+    if(error) return fail(error.message||"The payment did not go through. Please try again.");
+    location.href=thanks;
+  });
+  el.mount(box);
+}
 function vThanks(){
   return `<div class="page-head" style="max-width:640px"><span class="label">Order</span><h1 style="margin-top:8px">Thank you!</h1>
     <p id="thanksMsg">Your payment has gone through. You will receive an email receipt shortly.</p>
@@ -983,8 +1049,11 @@ function vThanks(){
     <p style="margin-top:22px"><a class="btn ghost" href="#gallery">Back to the gallery</a></p></div>`;
 }
 async function bindThanks(){
-  const m=location.search.match(/[?&]order=(cs_[A-Za-z0-9_]+)/); if(!m) return;
-  try{const r=await fetch("/api/checkout?session="+m[1]);if(!r.ok)return;const d=await r.json();const el=$("#thanksMsg");if(!el)return;
+  // ?order=cs_... from Stripe's payment page; ?pi=pi_... (or ?payment_intent=pi_... after a bank check) from Apple Pay / Google Pay
+  const m=location.search.match(/[?&]order=(cs_[A-Za-z0-9_]+)/), p=location.search.match(/[?&](?:pi|payment_intent)=(pi_[A-Za-z0-9_]+)/);
+  if(!m&&!p) return;
+  if(/[?&]redirect_status=failed/.test(location.search)){const el=$("#thanksMsg");if(el)el.textContent="The payment did not go through, so nothing was charged. Please try again, or write to me.";return}
+  try{const r=await fetch("/api/checkout?"+(m?"session="+m[1]:"pi="+p[1]));if(!r.ok)return;const d=await r.json();const el=$("#thanksMsg");if(!el)return;
     el.textContent=d.status==="processing"?`Your order for “${d.item}” is received. Your payment is still being confirmed by the bank; you will get an email when it is done.`
       :`Your order for “${d.item}”${d.qty>1?" × "+d.qty:""} is confirmed. You will receive an email receipt shortly.`}catch(e){}
 }
@@ -1469,6 +1538,8 @@ function setMeta(w,h){
   document.title=t; document.querySelector('meta[name="description"]').content=d;
 }
 renderCurBar();
+// back from a bank check (3-D Secure) after Apple Pay / Google Pay: Stripe adds ?payment_intent=..., show the thank-you page
+if(/[?&]payment_intent=pi_/.test(location.search)&&!location.hash) history.replaceState(null,"",location.pathname+location.search+"#thanks");
 window.addEventListener("hashchange",route);
 loadWorks().then(route);
 </script>

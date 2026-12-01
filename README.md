@@ -77,3 +77,18 @@ site is opened with `?checkout=test`, so nobody can "buy" a real painting with a
 Stripe webhook: Developers > Webhooks > add endpoint `https://<domain>/api/stripe/webhook`, **Listen to: events on Connected accounts**,
 events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
 `checkout.session.expired`, `charge.refunded`.
+
+### Apple Pay / Google Pay button (Stripe Express Checkout Element)
+
+Under «Buy the original» a painting page shows a «Buy with Apple Pay» / «Buy with Google Pay» button on devices that have
+one. The wallet sheet collects email, phone and delivery address; delivery is priced per country from the same `ZONES` /
+`SHIPPING` in `lib/shop.js`; the buyer pays without leaving the site. `functions/api/express.js` makes the same pending
+order (`reserveOrder`, hold 15 min) and a PaymentIntent as a **direct charge on the connected account** with the same 3%
+`application_fee_amount`; the webhook marks it paid on `payment_intent.succeeded` (also listen to
+`payment_intent.payment_failed` and `payment_intent.canceled`). Stripe.js is loaded only on devices with a wallet, and only
+when the Buy button comes near the screen. `walletButton: false` in `site.config.js` hides it.
+
+Extra Cloudflare variable: `STRIPE_PUBLISHABLE_KEY` (the **platform's** `pk_test_...` / `pk_live_...`, must match the
+secret key's mode). The site registers its own domain as a payment method domain on the connected account the first time
+the button is needed (Stripe allows this only through the API for direct charges); each address (pages.dev, the real
+domain, `www.`) gets its own entry. Same `?checkout=test` gate as the Buy button while keys are test keys.

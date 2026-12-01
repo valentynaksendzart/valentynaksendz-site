@@ -5,6 +5,8 @@
 //   checkout.session.async_payment_failed     order failed, the painting is free again
 //   checkout.session.expired                  buyer left the payment page, the painting is free again
 //   charge.refunded                           order refunded; the platform gives back its 3% for the refunded part
+//   payment_intent.succeeded                  Apple Pay / Google Pay button (/api/express): order paid, painting sold
+//   payment_intent.payment_failed             Apple Pay / Google Pay payment declined: the painting is free again
 import { json, err } from '../../../lib/util.js';
 import { ensureSchema } from '../../../lib/schema.js';
 import { stripe, verifySignature, FEE_RATE } from '../../../lib/shop.js';
@@ -31,6 +33,14 @@ export const onRequestPost = async ({ request, env }) => {
         break;
       case 'checkout.session.expired':
         await setStatus(env, obj.id, 'expired', ['pending']);
+        break;
+      // Only orders from the Apple Pay / Google Pay button: Checkout orders are handled by the session events above.
+      case 'payment_intent.succeeded':
+        await fulfilIntent(env, obj);
+        break;
+      case 'payment_intent.payment_failed':
+      case 'payment_intent.canceled':
+        await env.DB.prepare("UPDATE orders SET status = 'failed', updated_at = datetime('now') WHERE payment_intent = ? AND session_id IS NULL AND status = 'pending'").bind(obj.id).run();
         break;
       case 'charge.refunded':
         await refunded(env, obj);
@@ -60,8 +70,21 @@ async function fulfil(env, s) {
      WHERE id = ? AND status IN ('pending', 'processing', 'expired')`
   ).bind(cd.email || null, ship.name || cd.name || null, cd.phone || null, address, s.payment_intent || null,
     s.amount_total ?? null, s.total_details ? s.total_details.amount_shipping : null, order.id).run();
-  if (!r.meta || !r.meta.changes) return;
+  if (r.meta && r.meta.changes) await markSold(env, order);
+}
 
+// Apple Pay / Google Pay: buyer, address and amounts were saved when the payment started.
+async function fulfilIntent(env, pi) {
+  const order = await env.DB.prepare('SELECT * FROM orders WHERE payment_intent = ? AND session_id IS NULL').bind(pi.id).first();
+  if (!order) return; // a Checkout payment, or not from this site
+  const r = await env.DB.prepare(
+    `UPDATE orders SET status = 'paid', paid_at = datetime('now'), updated_at = datetime('now'), total_p = ?
+     WHERE id = ? AND status IN ('pending', 'processing', 'expired', 'failed')`
+  ).bind(pi.amount_received ?? pi.amount, order.id).run();
+  if (r.meta && r.meta.changes) await markSold(env, order);
+}
+
+async function markSold(env, order) {
   if (order.kind === 'painting') {
     // Same as the admin button "Отметить как продано": status sold, date, price for the stats.
     await env.DB.prepare(
