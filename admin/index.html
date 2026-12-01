@@ -122,7 +122,7 @@ async function api(path, opts = {}) {
 let filter = "all";
 async function home() {
   document.title = "Кабинет Валентины";
-  const [stats, list] = await Promise.all([api("stats"), api("paintings")]);
+  const [stats, list, ord] = await Promise.all([api("stats"), api("paintings"), api("orders").catch(() => ({orders: []}))]);
   const ps = list.paintings.filter(p => filter === "all" || p.status === filter);
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
@@ -137,6 +137,7 @@ async function home() {
       <div class="stat"><div class="k">Отпечатков осталось</div><div class="v">${stats.printsLeft}</div><div class="s">из ${stats.printsTotal}</div></div>
       <div class="stat"><div class="k">Продано отпечатков</div><div class="v">${stats.printsTotal - stats.printsLeft}</div><div class="s">на сумму ${money(stats.printsRevenue)}</div></div>
     </section>
+    ${ord.orders.length ? ordersHTML(ord.orders) : ""}
     <section style="display:flex;flex-direction:column;gap:16px">
       <div class="row">
         <h2>Мои картины</h2>
@@ -155,6 +156,27 @@ async function home() {
     location.hash = "#/p/" + painting.id;
   };
   $app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; home(); });
+}
+// Orders paid on the site through Stripe. Full details are also in Valentyna's Stripe account.
+const ORDER_RU = {paid: "Оплачен", processing: "Оплата идёт", refunded: "Возврат", partly_refunded: "Частичный возврат"};
+const pounds = p => "£" + (Number(p || 0) / 100).toLocaleString("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function ordersHTML(list) {
+  return `<section style="display:flex;flex-direction:column;gap:12px" aria-label="Заказы">
+    <h2>Заказы с сайта</h2>
+    ${list.map(o => {
+      const a = o.address || {};
+      const addr = [a.name, a.line1, a.line2, [a.postal_code, a.city].filter(Boolean).join(" "), a.state, a.country].filter(Boolean).map(esc).join(", ");
+      const when = (o.paid_at || o.created_at || "").slice(0, 10).split("-").reverse().join(".");
+      return `<details class="panel" style="gap:8px">
+        <summary style="cursor:pointer;font-size:19px"><b>${esc(o.item_name)}${o.qty > 1 ? " × " + o.qty : ""}</b> · ${pounds(o.total_p ?? o.product_p + o.shipping_p)} · ${when}
+          <span class="badge ${o.status === "paid" ? "b-available" : "b-draft"}">${ORDER_RU[o.status] || esc(o.status)}</span>${o.livemode ? "" : ` <span class="badge b-draft">тест</span>`}</summary>
+        <div class="hint" style="font-size:17px;color:var(--ink);line-height:1.6">
+          Покупатель: ${esc(o.name || "—")}${o.email ? `, <a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ""}${o.phone ? ", " + esc(o.phone) : ""}<br>
+          Адрес доставки: ${addr || "—"}<br>
+          Товар ${pounds(o.product_p)}, доставка ${pounds(o.shipping_p)}${o.refunded_p ? `, возвращено ${pounds(o.refunded_p)}` : ""} · ${esc(o.sku)}
+        </div></details>`;
+    }).join("")}
+  </section>`;
 }
 function card(p) {
   const ph = p.photos[0];

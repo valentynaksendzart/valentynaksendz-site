@@ -153,6 +153,11 @@ section{padding-block:48px}
 .cur-mini{display:block;width:100%}
 .price-big{font-family:var(--font-display);font-weight:600;color:var(--gold);font-size:2.4rem}
 .buy-note{margin-top:10px;font-size:.95rem;color:var(--muted);min-height:1.4em}
+/* checkout step: where to send it (and how many), then on to Stripe's secure page */
+.buy-box{margin-top:12px;padding:16px 18px;border:1px solid var(--rule);background:var(--paper);display:flex;flex-direction:column;gap:12px;width:100%}
+.buy-box label{display:flex;flex-direction:column;gap:6px;font-size:1rem;color:var(--ink)}
+.buy-box select{font:inherit;font-size:1.05rem;padding:10px;border:1px solid var(--rule);background:var(--wall);color:var(--ink);border-radius:2px;max-width:100%}
+.buy-box small{color:var(--muted);font-size:.92rem;line-height:1.45}
 
 .terms{margin-top:22px;background:var(--paper);border:1px solid var(--rule);padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 .terms h3{font-family:var(--font-body);font-weight:700;color:var(--ink);font-size:1.05rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -552,7 +557,7 @@ async function loadLarge(w){ if(w.imgL||!w.photos||!w.photos.length) return; w.i
 const hasCard = w => !!(w.cards&&w.cards.length);
 // small amounts (greeting cards) keep their pence: £3.50, $4.45
 const moneySmall = n => {const c=CURRENCIES[CUR]; const v=n*c.rate; return CUR==="JPY"?c.sym+(Math.round(v/10)*10).toLocaleString("ja-JP"):c.sym+(Math.round(v*20)/20).toFixed(2)};
-const cardBuy = c => c.left>0?`<button class="btn ghost" type="button" data-buycard="${esc(c.sku)}">Buy card · ${moneySmall(c.price)}</button>`:`<button class="btn ghost" type="button" disabled>Sold out</button>`;
+const cardBuy = c => c.left>0?`<button class="btn ghost" type="button" data-buycard="${esc(c.sku)}" data-left="${c.left}">Buy card · ${moneySmall(c.price)}</button>`:`<button class="btn ghost" type="button" disabled>Sold out</button>`;
 const hasPrints = w => !!(w.prints&&(w.prints.paper||w.prints.canvas));
 const emptyHTML = () => `<div class="empty-state"><h2>New paintings are on their way</h2><p>Valentyna is photographing her latest work. Follow her on Instagram to see new paintings first.</p><a class="btn" href="${INSTAGRAM}" target="_blank" rel="noopener">@valentynaart_uk on Instagram</a></div>`;
 const EDITION = SITE.edition;
@@ -617,7 +622,7 @@ function toast(msg){let t=$("#toast");if(!t){t=document.createElement("div");t.i
 function setCur(c){if(!CURRENCIES[c]||c===CUR)return;CUR=c;try{localStorage.setItem("cur",CUR)}catch(e){}renderCurBar();const y=scrollY;route();scrollTo(0,y);toast("Prices now shown in "+CUR_NAME[CUR])}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-curb]");if(b)setCur(b.dataset.curb)});
 document.addEventListener("change",e=>{if(e.target.matches&&e.target.matches("select[data-cur]")&&e.target.value)setCur(e.target.value)});
-const curNote = () => CUR==="GBP" ? "" : `<p class="cur-note">Shown in ${CUR} at an approximate rate. The exact amount is confirmed at checkout. <span class="guess">rates TBC</span></p>`;
+const curNote = () => CUR==="GBP" ? "" : `<p class="cur-note">Shown in ${CUR} at an approximate rate. You pay in pounds (£) and your bank converts it at its own rate. <span class="guess">rates TBC</span></p>`;
 const left = p => EDITION - p.sold;
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
@@ -935,8 +940,8 @@ function bindPiece(w){
   const renderEd=()=>{const p=w.prints[pt];$("#edition").innerHTML=editionHTML(p,pt);const b=$("#buyPrint");b.disabled=left(p)===0;b.textContent=left(p)===0?"Edition sold out":`Buy ${pt==="paper"?"paper":"canvas"} print · ${money(p.price)}`};
   document.querySelectorAll(".opt").forEach(o=>o.addEventListener("click",()=>{pt=o.dataset.pt;document.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-pressed",x===o));renderEd()}));
   if(hasPrints(w)) renderEd();
-  const soon="Online checkout is coming soon. For now this button does nothing.";
-  $("#buyOrig")&&$("#buyOrig").addEventListener("click",()=>{$("#buyNote").textContent=soon});
+  const soon="Online checkout for prints is coming soon. Please write to me if you would like one.";
+  $("#buyOrig")&&$("#buyOrig").addEventListener("click",()=>buyStep($("#buyOrig"),$("#buyNote"),w.sku,1));
   currentFrame="none"; roomRerender=null;
   const frameNote=()=>{const n=$("#frameNote");if(!n)return;const f=FRAMES.find(x=>x.id===currentFrame);
     n.textContent = currentFrame==="none" ? "The edges are painted, so the canvas looks finished without a frame."
@@ -950,7 +955,65 @@ function bindPiece(w){
   bindAR(w);
 }
 function bindCardBuy(root){
-  root.querySelectorAll("[data-buycard]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();const n=b.parentElement.querySelector("[data-cardnote]");if(n)n.textContent="Online checkout is coming soon. For now this button does nothing."}));
+  root.querySelectorAll("[data-buycard]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();
+    const n=b.parentElement.querySelector("[data-cardnote]")||b.nextElementSibling;
+    buyStep(b,n,b.dataset.buycard,+b.dataset.left||1)}));
+}
+/* ---------- checkout ----------
+   Buy -> a small step under the button: where to send it (and how many cards), then Stripe's secure page.
+   While Stripe is in test mode, paying works only after opening the site with ?checkout=test. */
+try{if(/[?&]checkout=test/.test(location.search))sessionStorage.setItem("ckt","1")}catch(e){}
+const CK_TEST=(()=>{try{return sessionStorage.getItem("ckt")==="1"}catch(e){return false}})();
+const SOON_BUY="Online payment is being set up. Until then, please write to me (see Contact) and I will send you a secure payment link.";
+function guessZone(){
+  try{const z=localStorage.getItem("zone");if(COUNTRIES.some(c=>c.v===z&&c.ok))return z}catch(e){}
+  const l=(navigator.language||"").toLowerCase();
+  if(l.endsWith("-gb"))return "uk"; if(l.endsWith("-us"))return "us"; if(l.endsWith("-ca"))return "ca"; if(l.endsWith("-au"))return "au"; if(l.endsWith("-nz"))return "nz"; if(l.startsWith("ja"))return "jp";
+  return CUR==="EUR"?"eu":"uk";
+}
+const holdOf=sku=>{try{return localStorage.getItem("hold:"+sku)||undefined}catch(e){}};
+// coming back from the payment page with the Back button: the button works again
+addEventListener("pageshow",e=>{if(e.persisted)document.querySelectorAll("[data-bgo]").forEach(b=>{b.disabled=false;b.textContent="Continue to secure payment"})});
+function buyStep(btn,note,sku,maxQty){
+  const host=btn.parentElement, old=host.querySelector(".buy-box");
+  if(old){old.remove();return}
+  if(!sku){if(note)note.textContent="This is a sample, not for sale.";return}
+  const ctry=$("#ctry"), pick=ctry&&COUNTRIES.some(c=>c.v===ctry.value&&c.ok)&&ctry.value!=="uk"?ctry.value:guessZone();
+  const many=/-[CS]-/.test(sku)&&maxQty>1;
+  const box=document.createElement("div"); box.className="buy-box";
+  box.innerHTML=`<label>Where should it be sent?<select data-bzone>${COUNTRIES.filter(c=>c.ok).map(c=>`<option value="${c.v}" ${c.v===pick?"selected":""}>${esc(c.n)}</option>`).join("")}</select></label>
+    ${many?`<label>How many?<select data-bqty>${Array.from({length:Math.min(maxQty,10)},(_,i)=>`<option>${i+1}</option>`).join("")}</select></label>`:""}
+    <button class="btn wide" type="button" data-bgo>Continue to secure payment</button>
+    <small>You will see the delivery cost and the total on the next page before you pay. Payment is handled safely by Stripe (card, Apple Pay, Google Pay). Prices are charged in pounds (£).</small>`;
+  btn.insertAdjacentElement("afterend",box);
+  if(note)note.textContent="";
+  const go=box.querySelector("[data-bgo]");
+  go.addEventListener("click",async()=>{
+    const zone=box.querySelector("[data-bzone]").value, q=box.querySelector("[data-bqty]");
+    try{localStorage.setItem("zone",zone)}catch(e){}
+    go.disabled=true; go.textContent="Opening the payment page…";
+    let msg="";
+    try{
+      const r=await fetch("/api/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sku,zone,qty:q?+q.value:1,test:CK_TEST,hold:holdOf(sku)})});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.url){try{localStorage.setItem("hold:"+sku,d.hold)}catch(e){}location.href=d.url;return}
+      msg=r.status===503?SOON_BUY:(d.error||"Something went wrong. Please try again.");
+    }catch(e){msg="No connection. Please check your internet and try again."}
+    go.disabled=false; go.textContent="Continue to secure payment";
+    if(note)note.textContent=msg; else toast(msg);
+  });
+}
+function vThanks(){
+  return `<div class="page-head" style="max-width:640px"><span class="label">Order</span><h1 style="margin-top:8px">Thank you!</h1>
+    <p id="thanksMsg">Your payment has gone through. You will receive an email receipt shortly.</p>
+    <p>I will pack your order with care and email you when it is on its way, with the tracking number. If you have any questions, just reply to the receipt or write to me.</p>
+    <p style="margin-top:22px"><a class="btn ghost" href="#gallery">Back to the gallery</a></p></div>`;
+}
+async function bindThanks(){
+  const m=location.search.match(/[?&]order=(cs_[A-Za-z0-9_]+)/); if(!m) return;
+  try{const r=await fetch("/api/checkout?session="+m[1]);if(!r.ok)return;const d=await r.json();const el=$("#thanksMsg");if(!el)return;
+    el.textContent=d.status==="processing"?`Your order for “${d.item}” is received. Your payment is still being confirmed by the bank; you will get an email when it is done.`
+      :`Your order for “${d.item}”${d.qty>1?" × "+d.qty:""} is confirmed. You will receive an email receipt shortly.`}catch(e){}
 }
 function vCards(){
   const list=WORKS.filter(hasCard);
@@ -1404,10 +1467,11 @@ function route(){
   else if(h==="shipping"){html=vShipping();nav="shipping"}
   else if(h==="about"){html=vAbout();nav="about"}
   else if(h==="contact"){html=vContact();nav="contact"}
+  else if(h==="thanks"){html=vThanks()}
   else html=vHome();
   window.scrollTo(0,0);
-  v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v);
-  if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact"].includes(h)) buildHall();
+  v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v); if(h==="thanks") bindThanks();
+  if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact","thanks"].includes(h)) buildHall();
   document.querySelectorAll("nav.main a").forEach(a=>{if(a.dataset.nav===nav)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
   setMeta(w,h); brandOnHome(h);
   // back to the home carousel after opening a painting from the finished wall: go to the wall again, even if the page height changed meanwhile
@@ -1427,7 +1491,7 @@ function brandOnHome(h){
 /* Page title + description per view (search engines and browser tabs). */
 const META_DESC = document.querySelector('meta[name="description"]').content;
 function setMeta(w,h){
-  const names={gallery:"Gallery",prints:"Prints",cards:"Cards",shipping:"Shipping & returns",about:"About the artist",contact:"Contact"};
+  const names={gallery:"Gallery",prints:"Prints",cards:"Cards",shipping:"Shipping & returns",about:"About the artist",contact:"Contact",thanks:"Thank you"};
   let t="Valentyna Ksendz Art", d=META_DESC;
   if(w){t=w.title+" by Valentyna Ksendz";d=(w.story||(w.title+", original painting by Valentyna Ksendz.")).replace(/\s+/g," ").slice(0,155)}
   else if(THEMES[h]){t=(THEMES[h].name||h)+" | Valentyna Ksendz Art"}
