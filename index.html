@@ -578,7 +578,20 @@ const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const MESSENGER = /^https:\/\/(m\.me|www\.messenger\.com|messenger\.com)\//.test(SITE.messengerUrl||"") ? SITE.messengerUrl : "";
 const MSGR_ICO = `<svg class="msgr-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.5 2 2 6.1 2 11.3c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.3 1.9.4 2.9.4 5.5 0 10-4.1 10-9.2S17.5 2 12 2zm1 12.4-2.6-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.4 5.8z"/></svg>`;
 const msgrHref = about => MESSENGER + (about&&SITE.messengerPrefill!==false ? (MESSENGER.includes("?")?"&":"?")+"text="+encodeURIComponent(`Hello Valentyna! I'm looking at "${about}" on your website.`) : "");
-const msgrBtn = (about,cls) => MESSENGER ? `<a class="btn ${cls||"ghost"}" href="${esc(msgrHref(about))}" target="_blank" rel="noopener">${MSGR_ICO}${esc(SITE.messengerLabel||"Write to me on Messenger")}</a>` : "";
+const msgrBtn = (about,cls) => MESSENGER ? `<a class="btn ${cls||"ghost"}" data-msgr href="${esc(msgrHref(about))}" target="_blank" rel="noopener">${MSGR_ICO}${esc(SITE.messengerLabel||"Write to me on Messenger")}</a>` : "";
+// On phones, try the Messenger app straight away instead of the m.me web page (needs a numeric profile id in the link).
+// If the app does not open, the normal m.me page opens as before (Android does this by itself, iPhone after ~2 s).
+document.addEventListener("click",e=>{
+  const a=e.target.closest&&e.target.closest("a[data-msgr]"); if(!a) return;
+  const id=(MESSENGER.match(/m\.me\/(\d+)/)||[])[1], ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua), and=/Android/.test(ua);
+  if(!id||!(ios||and)) return;
+  e.preventDefault();
+  let left=false; const gone=()=>{left=true};
+  document.addEventListener("visibilitychange",gone,{once:true}); addEventListener("pagehide",gone,{once:true});
+  if(and){ location.href="intent://user/"+id+"/#Intent;scheme=fb-messenger;package=com.facebook.orca;S.browser_fallback_url="+encodeURIComponent(a.href)+";end"; return }
+  location.href="fb-messenger://user-thread/"+id;
+  setTimeout(()=>{ if(!left&&!document.hidden) location.href=a.href },2000);
+});
 // the note under a price: warm line + Messenger button (or a link to Contact while there is no Messenger link)
 const talkHTML = (text,about) => `<div class="talk"><p>${esc(text)}${MESSENGER?"":` <a href="#contact" style="color:var(--gold)">Write to me</a>`}</p>${msgrBtn(about,"ghost wide")}</div>`;
 const inch = cm => (cm/2.54).toFixed(1).replace(/\.0$/,"");
@@ -1021,7 +1034,7 @@ const CONTACT = SITE.contact||{};
 function contactRows(){
   const c=CONTACT, rows=[], link=u=>/^https?:\/\//.test(u||"");
   const nice=u=>u.replace(/^https?:\/\/(www\.)?/,"").replace(/\/$/,"");
-  if(MESSENGER) rows.push(["Messenger",`<a href="${esc(MESSENGER)}" target="_blank" rel="noopener">Message me</a>`]);
+  if(MESSENGER) rows.push(["Messenger",`<a data-msgr href="${esc(MESSENGER)}" target="_blank" rel="noopener">Message me</a>`]);
   if(c.email) rows.push(["Email",`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`]);
   if(c.phone) rows.push(["Phone",`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,""))}">${esc(c.phone)}</a>`]);
   if(c.address) rows.push(["Address",esc(c.address).replace(/\n/g,"<br>")]);
