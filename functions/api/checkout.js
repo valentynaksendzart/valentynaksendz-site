@@ -4,7 +4,7 @@
 import { json, err } from '../../lib/util.js';
 import { ensureSchema } from '../../lib/schema.js';
 import { SITE_TITLE } from '../../lib/site.js';
-import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, fee, holdUntil, stripe, configured, testMode } from '../../lib/shop.js';
+import { ZONES, SHIPPING, CURRENCY, findItem, shippingFor, fee, holdUntil, reserveOrder, stripe, configured, testMode } from '../../lib/shop.js';
 
 export const onRequestPost = async ({ request, env }) => {
   const origin = new URL(request.url).origin;
@@ -26,31 +26,10 @@ export const onRequestPost = async ({ request, env }) => {
   const product = item.unit * qty;
   const shipping = shippingFor(item, zone, qty);
   const appFee = fee(product);
-  // The same buyer coming back from the payment page (Back button) gets a fresh page at once:
-  // their earlier unpaid session is closed instead of holding the painting for 30 minutes.
-  const hold = typeof b.hold === 'string' && /^[a-f0-9]{32}$/.test(b.hold) ? b.hold : null;
-  if (hold) {
-    const prev = await env.DB.prepare("SELECT id, session_id FROM orders WHERE sku = ? AND hold_token = ? AND status = 'pending'").bind(item.sku, hold).first();
-    if (prev) {
-      if (prev.session_id) await stripe(env, 'POST', `checkout/sessions/${prev.session_id}/expire`, {}, { account: env.STRIPE_CONNECT_ACCOUNT_ID }).catch(() => {});
-      await env.DB.prepare("UPDATE orders SET status = 'expired', updated_at = datetime('now') WHERE id = ? AND status = 'pending'").bind(prev.id).run();
-    }
-  }
-  const token = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const until = holdUntil();
-  const now = new Date().toISOString();
-
-  // One original = one buyer: refuse while someone else is on the payment page for it.
-  // INSERT ... WHERE NOT EXISTS keeps two buyers from slipping in at the same moment.
-  const ins = await env.DB.prepare(
-    `INSERT INTO orders (sku, kind, item_id, item_name, qty, zone, currency, product_p, shipping_p, fee_p, livemode, expires_at, hold_token)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?14
-     WHERE ?2 != 'painting' OR NOT EXISTS (
-       SELECT 1 FROM orders WHERE sku = ?1 AND (status = 'processing' OR (status = 'pending' AND expires_at > ?13)))
-     RETURNING id`
-  ).bind(item.sku, item.kind, item.id, item.name, qty, zone, CURRENCY, product, shipping, appFee, testMode(env) ? 0 : 1, until.toISOString(), now, token).first();
-  if (!ins) return err(409, 'Someone is buying this painting right now. If they don’t finish, it will be available again in about 30 minutes.');
-  const orderId = ins.id;
+  // One original = one buyer: refuse while someone else is paying for it (see reserveOrder).
+  const r = await reserveOrder(env, { item, qty, zone, product, shipping, appFee, hold: b.hold, until: holdUntil() });
+  if (r.error) return err(409, r.error);
+  const { orderId, token, until } = r;
 
   const meta = { order_id: String(orderId), sku: item.sku };
   try {
@@ -94,12 +73,15 @@ export const onRequestPost = async ({ request, env }) => {
   }
 };
 
-// GET /api/checkout?session=cs_...  ->  { status, item, qty }  (for the thank-you page; no personal data)
+// GET /api/checkout?session=cs_...  or  ?pi=pi_... (Apple Pay / Google Pay button)
+//   ->  { status, item, qty }  (for the thank-you page; no personal data)
 export const onRequestGet = async ({ request, env }) => {
-  const id = new URL(request.url).searchParams.get('session') || '';
-  if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(id)) return err(404, 'Unknown order');
+  const q = new URL(request.url).searchParams;
+  const id = q.get('session') || '', pi = q.get('pi') || '';
+  const bySession = /^cs_[A-Za-z0-9_]{10,200}$/.test(id);
+  if (!bySession && !/^pi_[A-Za-z0-9_]{10,200}$/.test(pi)) return err(404, 'Unknown order');
   await ensureSchema(env);
-  const o = await env.DB.prepare('SELECT status, item_name, qty FROM orders WHERE session_id = ?').bind(id).first();
+  const o = await env.DB.prepare(`SELECT status, item_name, qty FROM orders WHERE ${bySession ? 'session_id' : 'payment_intent'} = ?`).bind(bySession ? id : pi).first();
   if (!o) return err(404, 'Unknown order');
   return json({ status: o.status, item: o.item_name, qty: o.qty }, 200, { 'cache-control': 'no-store' });
 };
