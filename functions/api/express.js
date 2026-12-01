@@ -84,7 +84,8 @@ export const onRequestPost = async ({ request, env }) => {
       application_fee_amount: appFee, // 3% of the product price only
       description: `${SITE_TITLE}: ${item.name} (${item.sku}), delivery to ${ZONES[zone].name}`,
       receipt_email: email,
-      shipping: { name: name || 'Buyer', phone, address },
+      // No `shipping` here: the wallet sends the delivery address itself when the buyer confirms, and Stripe refuses
+      // a publishable-key confirm that tries to change shipping set by the secret key. The address is saved in the order row.
       metadata: meta,
     }, { account: env.STRIPE_CONNECT_ACCOUNT_ID, idem: `express-${r.orderId}` });
     await env.DB.prepare("UPDATE orders SET payment_intent = ?, updated_at = datetime('now') WHERE id = ?").bind(pi.id, r.orderId).run();
