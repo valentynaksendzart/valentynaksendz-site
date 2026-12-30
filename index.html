@@ -266,7 +266,7 @@ footer.site a{text-decoration:none}footer.site a:hover{color:var(--gold)}
 .cw-slide + .cw-slide::before{content:"";position:absolute;left:50%;top:0;width:64px;height:1px;margin-left:-32px;background:rgba(217,188,110,.45);z-index:1}
 .cw-glow{position:absolute;left:50%;top:6%;width:140%;height:72%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(255,226,170,.12),rgba(255,226,170,0));pointer-events:none}
 .cw-slide > .cine-intro,.cw-art,.cw-plate{position:relative;z-index:1}
-.cw-art{display:block;box-shadow:0 18px 36px rgba(0,0,0,.55);transition:opacity .35s ease}
+.cw-art{display:block;flex:none;box-shadow:0 18px 36px rgba(0,0,0,.55);transition:opacity .35s ease}
 .cw-slide.gone .cw-art{opacity:0}
 .cw-plate{transition:opacity .2s ease}
 .cw-slide.gone .cw-plate{opacity:0}
@@ -332,15 +332,15 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
 .cine-intro .artist-name{display:flex;flex-direction:column;align-items:center}
 .cine-intro .has-photo .artist-name{align-items:flex-start;text-align:left}
 .cine-intro .kicker{font-family:var(--font-body);font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:var(--hall-muted)}
-.cine-intro .artist-photo{width:128px;height:128px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none}
+.cine-intro .artist-photo{width:224px;height:280px;border-radius:6px;object-fit:cover;border:2px solid var(--gold);flex:none}
 @media (max-width:760px){
   .draftbar{display:none}
   .cine-intro{padding-block:8px 6px}
   .cine-intro h1{font-size:2rem;line-height:1.1}
   .cine-intro .kicker{font-size:.68rem}
   .cine-intro .artist{gap:12px}
-  .cine-intro .artist-photo{width:104px;height:104px}
-  .cine-intro .tagline{font-size:.98rem;margin-top:0}
+  .cine-intro .artist-photo{width:164px;height:205px}
+  .cine-intro .tagline{font-size:.98rem;margin-top:0;line-height:1.35;text-wrap:balance}
   .cine-intro .ctas{margin-top:8px;gap:8px}
   .cine-intro .btn{padding:7px 14px;font-size:.95rem}
   #cine .stage{min-height:360px}
@@ -348,6 +348,8 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
   .world{top:38%}
   .hall-plate{font-size:24px}
 }
+/* small phones: a smaller photo, so the first painting keeps its room (buildCarousel reserves the same height) */
+@media (max-width:360px){.cine-intro .artist-photo{width:132px;height:165px}}
 .cine-intro h1{font-size:clamp(2rem,6vw,3.4rem);color:var(--gold)}
 .cine-intro .tagline{font-family:var(--font-display);font-style:italic;font-size:clamp(1.25rem,3vw,1.7rem);color:var(--gold);margin-top:4px}
 .cine-intro .ctas{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px}
@@ -1157,10 +1159,9 @@ function vAbout(){
 function introHTML(){
   return `<div class="cine-intro wrap">
       <div class="artist${SITE.artistPhoto?" has-photo":""}">
-        ${SITE.artistPhoto?`<img class="artist-photo" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" width="128" height="128" decoding="async" onerror="this.remove()">`:""}
-        <div class="artist-name">${SITE.homeKicker?`<span class="kicker">${esc(SITE.homeKicker)}</span>`:""}<h1>${esc(SITE.artistName)}</h1></div>
+        ${SITE.artistPhoto?`<img class="artist-photo" src="${esc(SITE.artistPhoto)}" alt="${esc(SITE.artistName)}" width="480" height="600" decoding="async" onerror="this.remove()">`:""}
+        <div class="artist-name">${SITE.homeKicker?`<span class="kicker">${esc(SITE.homeKicker)}</span>`:""}<h1>${esc(SITE.artistName)}</h1>${SITE.homeTagline?`<div class="tagline">${esc(SITE.homeTagline)}</div>`:""}</div>
       </div>
-      ${SITE.homeTagline?`<div class="tagline">${esc(SITE.homeTagline)}</div>`:""}
       <div class="ctas"><a class="btn" href="#gallery">See the paintings</a><a class="btn ghost" href="#prints">Prints</a></div>
     </div>`;
 }
@@ -1234,13 +1235,13 @@ function buildCarousel(){
   const el=$("#cine"); el.hidden=false; el.className="cw";
   const hdr=document.querySelector("header.site").offsetHeight;
   el.style.setProperty("--hdr",hdr+"px");
-  const VH=stableVH(), vw=innerWidth, H=Math.max(480,VH-hdr), INTRO=SITE.artistPhoto?190:128, still=REDUCED;
+  const VH=stableVH(), vw=innerWidth, H=Math.max(480,VH-hdr), INTRO=SITE.artistPhoto?(vw<=360?253:293):160, still=REDUCED;
   const slide=(w,i)=>{
     const cueOn=i===0&&!still&&H>=760, CUE=cueOn?56:0; // the "Scroll" hint goes under the title and price, never over them
-    const availW=Math.min(vw*.76,420), availH=H-(i===0?INTRO:0)-150-CUE;
+    const availW=Math.min(vw*.76,420), availH=i===0?Math.max(170,H-INTRO-110-CUE):H-150;
     const fac=clamp(.6+.4*Math.sqrt(w.w*w.h/8000),.65,1);
     const sc=Math.min(availW/w.w,availH/w.h)*fac, W=Math.round(w.w*sc), Hh=Math.round(w.h*sc);
-    const sh=Math.min(H,Hh+(i===0?INTRO:0)+(i===0?190:140)+CUE); // slide only as tall as its painting + title, so paintings sit closer together
+    const sh=i===0?Hh+INTRO+120+CUE:Math.min(H,Hh+140); // slide only as tall as its painting + title, so paintings sit closer together
     return `<section class="cw-slide" style="height:${sh}px"><div class="cw-wall"></div><i class="cw-glow"></i>
       ${i===0?introHTML():""}
       <a class="cw-art${isMulti(w)?" multi":""}" href="#${w.id}" style="width:${W}px;height:${Hh}px" aria-label="${esc(w.title)}"><canvas data-cw="${w.id}"></canvas></a>
