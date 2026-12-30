@@ -5,25 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#183D32">
 <script src="/site.config.js"></script>
-<style>[hidden]{display:none!important}img{max-width:100%}/* ---------- light first page (homeLight in site.config.js): warm cream walls, green text and buttons; the other pages stay green ---------- */
-html.home-light{
-  --wall:#f7f2e7!important;--paper:#fffdf7!important;--ink:#24382f!important;--muted:#55645b!important;--rule:#d5ccb6!important;--gold:#183D32!important;--gold-deep:#8a6d24!important;--accent:#24564a!important;--accent-ink:#f7f2e7!important;
-  --flag:#8a3b1c!important;--flag-bg:#f3e3d3!important;--hall-bg:#f3ecdd!important;--hall-ink:#24382f!important;--hall-muted:#55645b!important;--hall-wall:#ece3d0!important;color-scheme:light}
-html.home-light.cw-home,html.home-light.cw-home body,html.home-light #cine.cw{background:#f3ecdd}
-html.home-light footer.site{background:#183D32;--ink:#f4eedd;--muted:#d2ccb6;--rule:#3a6656;--gold:#d9bc6e;color:#f4eedd}
-html.home-light .cw-wall{background:radial-gradient(closest-side,var(--tint,rgba(217,188,110,.2)),rgba(243,236,221,0))}
-html.home-light .cw-back{background:linear-gradient(180deg,#f7f2e7,#ece3d0)}
-html.home-light .cw-plate{background:rgba(255,253,247,.85)}
-html.home-light .cw-art,html.home-light .hall-art{box-shadow:0 14px 28px rgba(60,45,20,.35)}
-html.home-light .cw-fly{box-shadow:0 14px 28px rgba(60,45,20,.35)}
-html.home-light .cw-pop-bg{background:rgba(247,242,231,.88)}
-html.home-light #cine .stage{background:radial-gradient(ellipse at 50% 35%,#fffaf0 0%,var(--hall-bg) 72%)}
-html.home-light .hall-wall,html.home-light .hall-end{background:linear-gradient(180deg,#faf5ea,var(--hall-wall))}
-html.home-light .hall-ceil{background:linear-gradient(90deg,#efe7d6,#faf5ea 50%,#efe7d6)}
-html.home-light .hall-floor{background:repeating-linear-gradient(90deg,rgba(90,60,30,.18) 0 2px,transparent 2px 55px),linear-gradient(90deg,#b99a74,#cdb08a 50%,#b99a74)}
-html.home-light .hall-floor::after{background:linear-gradient(to bottom,rgba(243,236,221,.9),rgba(243,236,221,0) 30%)}
-html.home-light .end-copy .btn.ghost{background:rgba(255,253,247,.85)!important}
-</style>
+<style>[hidden]{display:none!important}img{max-width:100%}</style>
 <title>Valentyna Ksendz Art</title>
 <meta name="description" content="Original oil and acrylic paintings by Valentyna Ksendz: wildflowers, floral art, water lilies, irises, farmyard animals and splash technique. Limited-edition prints. Worldwide shipping.">
 <link rel="canonical" href="https://valentynaksendz-site.pages.dev/">
@@ -350,7 +332,7 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
 .cine-intro .artist-name{display:flex;flex-direction:column;align-items:center}
 .cine-intro .has-photo .artist-name{align-items:flex-start;text-align:left}
 .cine-intro .kicker{font-family:var(--font-body);font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:var(--hall-muted)}
-.cine-intro .artist-photo{width:224px;height:280px;border-radius:6px;object-fit:cover;border:2px solid #d9bc6e;flex:none}
+.cine-intro .artist-photo{width:224px;height:280px;border-radius:6px;object-fit:cover;border:2px solid var(--gold);flex:none}
 @media (max-width:760px){
   .draftbar{display:none}
   .cine-intro{padding-block:8px 6px}
@@ -504,9 +486,6 @@ html.cw-home,html.cw-home body{overscroll-behavior-y:none;background:#102d25}
 
 <script>
 const SITE = window.SITE_CONFIG; // all client-specific settings live in site.config.js
-// comparison links for choosing the first page: ?home=light|green and ?photo=peonies|palette (remove once chosen)
-{const q=location.search, hm=(q.match(/[?&]home=(light|green)\b/)||[])[1], ph=(q.match(/[?&]photo=(peonies|palette)\b/)||[])[1];
- if(hm)SITE.homeLight=hm==="light"; if(ph)SITE.artistPhoto="/assets/valentyna-"+ph+".webp"}
 /* ---------- DATA (all placeholder content; replace with Valentyna's real works) ---------- */
 const THEMES = SITE.themes;
 // sizes in cm (w × h)
@@ -1547,7 +1526,7 @@ function route(){
   const h = (location.hash||(pm?"#p-"+pm[1]:"#home")).slice(1);
   cleanups.forEach(f=>{try{f()}catch(e){}}); cleanups=[];
   const cine=$("#cine"); cine.hidden=true; cine.innerHTML="";
-  const v = $("#view"); let html, nav="", isHome=false;
+  const v = $("#view"); let html, nav="";
   const w = WORKS.find(x=>x.id===h);
   if(prevH!==null)POS[prevH]=scrollY;
   const backH = (prevH&&prevH!==h&&(prevH==="home"||prevH==="gallery"||THEMES[prevH]))?prevH:(BACKH||"gallery");
@@ -1562,10 +1541,7 @@ function route(){
   else if(h==="about"){html=vAbout();nav="about"}
   else if(h==="contact"){html=vContact();nav="contact"}
   else if(h==="thanks"){html=vThanks()}
-  else {html=vHome();isHome=true}
-  const light=!!SITE.homeLight&&!w&&isHome;
-  document.documentElement.classList.toggle("home-light",light);
-  document.querySelector('meta[name="theme-color"]').content=light?"#f7f2e7":"#183D32";
+  else html=vHome();
   window.scrollTo(0,0);
   v.innerHTML=html; hydrate(v); if(w) bindPiece(w); if(h==="cards") bindCardBuy(v); if(h==="thanks") bindThanks();
   if(!w && !THEMES[h] && !["gallery","prints","cards","shipping","about","contact","thanks"].includes(h)) buildHall();
