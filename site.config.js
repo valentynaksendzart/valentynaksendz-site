@@ -12,9 +12,10 @@ window.SITE_CONFIG = {
 
   // Home page, top: the artist's name in big letters, with her photo next to it.
   // Photo: put the file in the /assets folder and write its path here, e.g. "/assets/valentyna.jpg".
+  // Shown as an upright 4:5 rectangle, so use a 4:5 picture, about 480x600.
   // Empty = no photo, only the name (nothing broken shows).
-  // Главная, верх: имя крупно и фото художницы. Пусто = фото не показывается.
-  artistPhoto: "/assets/valentyna-face.webp",
+  // Главная, верх: имя крупно и фото художницы (прямоугольник 4:5, около 480x600). Пусто = фото не показывается.
+  artistPhoto: "/assets/valentyna-palette.webp",
   // About page: a larger portrait (4:5). Empty = uses artistPhoto.
   // Страница About: большое фото (4:5). Пусто = берётся artistPhoto.
   artistPortrait: "/assets/valentyna-studio.webp",
