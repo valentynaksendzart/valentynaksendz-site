@@ -19,6 +19,9 @@ window.SITE_CONFIG = {
   // About page: a larger portrait (4:5). Empty = uses artistPhoto.
   // Страница About: большое фото (4:5). Пусто = берётся artistPhoto.
   artistPortrait: "/assets/valentyna-studio.webp",
+  // First page colours: false = Deep Forest Green, true = light cream (other pages stay green).
+  // Цвет первой страницы: false = тёмно-зелёная, true = светлая.
+  homeLight: false,
   homeKicker: "Wildflower artist",
   homeTagline: "Nature in every brushstroke",
 
