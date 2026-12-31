@@ -219,6 +219,12 @@ table.zones th,table.zones td{border-bottom:1px solid var(--rule);text-align:lef
 table.zones th{font-family:var(--font-body);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:400}
 
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:56px;align-items:start;padding-block:40px}
+/* About text: her motto on top, her own one-line thoughts in larger gold type to break up the long read */
+.about .prose{gap:18px}
+.prose .about-motto,.prose .about-line{font-family:var(--font-display);color:var(--gold);line-height:1.35}
+.about-motto{font-size:1.4rem;font-style:italic}
+.about-line{font-size:1.45rem;margin-top:12px}
+@media (min-width:901px){.about .portrait-img{position:sticky;top:116px;max-height:calc(100vh - 140px)}}
 .portrait{aspect-ratio:4/5;max-width:100%;background:repeating-linear-gradient(135deg,var(--rule) 0 1px,transparent 1px 14px),var(--paper);border:1px dashed var(--gold-deep);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--muted);text-align:center;padding:24px}
 
 .portrait-img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:4px}
@@ -1146,10 +1152,21 @@ function vAbout(){
     <div class="prose">
       <span class="label">About the artist</span>
       <h1 style="font-size:clamp(2rem,4vw,3rem)">Valentyna Ksendz</h1>
-      <p><span class="guess">placeholder text</span> I paint wildflowers, gardens and water, the things that stop me on a walk. For years I worked only in oil, building thick, sculpted impasto with a palette knife. Recently I started throwing and pouring acrylic with gloves, sticks and sponges, and letting the paint find the image before I guide it.</p>
-      <p>Valentyna will add: why she paints, when she started, her training, where her studio is, and where her work now hangs.</p>
-      <h2>Collected in</h2>
-      <p>Australia · Japan · USA · Canada · Europe</p>
+      <p class="about-motto">Life in Colour. Inspired by Nature. Created with Love.</p>
+      <p>I am a Ukrainian artist living and working in the beautiful Cotswolds, England. My artistic journey is the story of a dream that first took root in childhood and, many years later, became the passion and purpose of my life.</p>
+      <p>Before moving to the UK, I spent 25 years working as a Chief Accountant in Ukraine. My professional life revolved around numbers, precision and responsibility, yet my heart had always longed for something different — creativity, the freedom of colour and the boundless world of oil painting. Seven years ago, I found the courage to change my life and finally devote myself to the dream I had cherished since childhood.</p>
+      <p class="about-line">Nature is my greatest love and my endless source of inspiration.</p>
+      <p>I can spend hours wandering through the English meadows, observing every leaf, blade of grass and wildflower. I am fascinated by their shapes, delicate tones, subtle beauty and unique character. My own garden, filled with flowers and plants, holds a very special place in my heart. Tending to it is one of life’s greatest pleasures for me — almost like an ongoing conversation with nature. It is here that many of my artistic ideas begin to take shape before eventually finding their way onto canvas.</p>
+      <p class="about-line">At the heart of my art is an absolute love of colour.</p>
+      <p>I am captivated by its depth, boldness, richness and endless variety of shades. In my oil paintings, I create large-scale floral compositions, vibrant meadow landscapes, magnificent peonies and water lilies. I have a particular passion for expressive textures, generous brushstrokes and the vibrant energy of paint itself. I want the flowers in my paintings to be more than simply depicted — I want them to feel alive, as though they are breathing, blossoming and filling the space around them with their own presence.</p>
+      <p>Living in the Cotswolds has opened up an entirely new world of inspiration for me. The beauty of the English countryside, its lush greenery, historic architecture, charming gardens and timeless rural landscapes all possess a unique poetry. Gradually, these surroundings have become an integral part of my artistic world.</p>
+      <p>I also love exploring and experimenting with different creative approaches. Alongside oils, I work with acrylics, create abstract compositions and enjoy using splashes of paint, a variety of materials and mixed-media techniques. I find great joy in discovering new possibilities in painting, stepping beyond the familiar and allowing colour to lead the way.</p>
+      <p>My creative energy rarely follows the clock. When I become completely immersed in the painting process, I can work from early morning until late at night — sometimes even through the night itself. It is a wonderful state of mind in which all sense of time disappears, leaving only the canvas, the paints and the desire to bring an idea to life. This deep passion for my work, together with dedication, perseverance and an endless desire to create, inspires me to keep growing, exploring and producing new paintings.</p>
+      <p>Throughout my artistic career, I have held nine solo exhibitions and participated in numerous group exhibitions and collaborative art projects.</p>
+      <p>Many of my paintings have already found homes in different corners of the world, including the UK, the USA, Canada, France, Italy, Japan, Australia and beyond. Each painting that finds a new home becomes part of someone’s personal space and story. The heartfelt feedback, kind words and joy my paintings bring to their owners mean an enormous amount to me. They inspire me to continue creating, to experiment more boldly and to put even more love into every new piece.</p>
+      <p class="about-line">For me, painting is much more than an art form. It is a way of experiencing the world, preserving its beauty and sharing it with others.</p>
+      <p>I paint because I am endlessly in love with colour, nature and the creative process itself. Every flower has its own character, every shade its own mood, and every canvas its own story.</p>
+      <p>My greatest wish is for my paintings to bring more than just beauty into your homes. I hope they bring emotion, warmth, the vibrant energy of nature and a little of that special joy I feel every time I create ❤️</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px"><a class="btn" href="#gallery">See the paintings</a><a class="btn ghost" href="https://www.instagram.com/valentynaart_uk/" target="_blank" rel="noopener">Follow on Instagram</a></div>
     </div>
   </div>`;
