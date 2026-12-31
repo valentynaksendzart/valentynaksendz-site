@@ -473,6 +473,7 @@ function drawActions() {
     ${s !== "available" ? `<button class="btn big primary" data-s="available">${s === "sold" ? "Вернуть в продажу" : "Опубликовать на сайте"}</button>` : ""}
     ${s !== "sold" ? `<button class="btn big dark" data-s="sold">Отметить как продано</button>` : ""}
     ${s === "sold" ? `<label>Цена продажи, £ (для статистики)<input type="number" min="0" id="soldp" value="${cur.sold_price ?? cur.price ?? ""}"></label>` : ""}
+    ${s !== "draft" ? `<button class="btn" id="first">Поставить первой на главной</button>` : ""}
     ${s !== "draft" ? `<button class="btn" data-s="draft">Убрать с сайта в черновики</button>` : ""}
     <div class="hint">Всё сохраняется само, кнопку «Сохранить» нажимать не нужно.</div>
     <button class="btn danger" id="del">Удалить картину навсегда</button>`;
@@ -486,6 +487,20 @@ function drawActions() {
     const st = $app.querySelector("#st"); st.className = "badge b-" + cur.status; st.textContent = STATUS_RU[cur.status];
     drawActions();
   });
+  // the site shows paintings by "sort" (smallest first), then newest first
+  const first = box.querySelector("#first");
+  if (first) first.onclick = async () => {
+    first.disabled = true;
+    try {
+      const shown = (await api("paintings")).paintings.filter(p => p.status !== "draft");
+      if (shown[0]?.id !== cur.id) {
+        cur.sort = Math.min(0, ...shown.map(p => p.sort || 0)) - 1;
+        await saveNow();
+        if ($app.querySelector("#save").classList.contains("bad")) { first.disabled = false; return; }
+      }
+      first.textContent = "Стоит первой ✓";
+    } catch (e) { first.disabled = false; note("Не получилось: " + e.message); }
+  };
   const sp = box.querySelector("#soldp");
   if (sp) sp.oninput = () => { cur.sold_price = sp.value; queueSave(); };
   box.querySelector("#del").onclick = async e => {

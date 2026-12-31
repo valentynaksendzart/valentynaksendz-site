@@ -1366,7 +1366,8 @@ function buildHall(){
   const still = REDUCED || !CAN3D;
   if(still) el.classList.add("static");
   if(!WORKS.length){el.hidden=true;return}
-  const feature = WORKS.find(w=>w.id==="sunflowers-storm") || [...WORKS].filter(w=>w.status!=="sold").sort((a,b)=>b.w*b.h-a.w*a.h)[0] || WORKS[0];
+  // WORKS[0] (chosen in the admin) always opens the hall, so the end wall takes the largest of the others
+  const feature = WORKS.find(w=>w.id==="sunflowers-storm") || WORKS.slice(1).filter(w=>w.status!=="sold").sort((a,b)=>b.w*b.h-a.w*a.h)[0] || WORKS[0];
   const side = WORKS.filter(w=>w!==feature);
   // keep every painting inside its wall: side walls hold up to ~half the hall height, the end wall up to 80 % of its width
   const art = (w,x,y,z,ry,k=1)=>{const end=ry===0, maxW=end?HW*.8:STEP*1.6, maxH=HH*(end?(mobile?.42:.6):(mobile?.36:.5));
